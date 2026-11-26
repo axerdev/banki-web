@@ -1,0 +1,1 @@
+<a class="download" href="{% url 'document' doc.pk %}"><span class="file-icon" aria-hidden="true">PDF</span><span><strong>{{ doc.title }}</strong><small>{{ doc.label }}{% if doc.label %} · {% endif %}Frissítve: {{ doc.updated_at|date:'Y. m. d.' }}</small></span><span aria-hidden="true">↓</span></a>

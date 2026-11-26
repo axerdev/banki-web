@@ -1,0 +1,21 @@
+{$DOMAIN} {
+    encode zstd gzip
+    request_body {
+        max_size 40MB
+    }
+    # Kizárólag képek mennek közvetlenül a médiatárból. PDF: Django letöltési végpont.
+    @publicImages path_regexp images ^/media/.*\.webp$
+    handle @publicImages {
+        root * /data/school
+        header X-Content-Type-Options nosniff
+        header Content-Security-Policy "default-src 'none'; sandbox"
+        header Cache-Control "public, max-age=86400"
+        file_server
+    }
+    handle /media/* {
+        respond 404
+    }
+    handle {
+        reverse_proxy web:8000
+    }
+}

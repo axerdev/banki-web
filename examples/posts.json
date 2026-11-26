@@ -1,0 +1,11 @@
+[
+  {
+    "title": "Régi történet az iskola életéből",
+    "slug": "regi-tortenet",
+    "excerpt": "Az eredeti blogbejegyzés rövid bevezetője.",
+    "body": "<h2>Egy emlékezetes nap</h2><p>Ide másolható a korábbi bejegyzés szövege.</p>",
+    "category": "iskolai-elet",
+    "published_at": "2025-09-01T08:00:00+02:00",
+    "source_url": "https://example.com/regi-tortenet"
+  }
+]

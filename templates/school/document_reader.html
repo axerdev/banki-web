@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ document.title }} · {{ site.name }}{% endblock %}
+{% block content %}
+  <section class="container page-intro">
+    <a class="back-link"
+       href="{% if document.kind == 'jubilee' %}{% url 'alumni' %}{% else %}{% url 'current' %}{% endif %}">← Vissza</a>
+    <p class="eyebrow">DIGITÁLIS KIADVÁNY · {{ document.label }}</p>
+    <h1>{{ document.title }}</h1>
+    <p>{{ document.description }}</p>
+    <a class="button navy" href="{% url 'document' document.pk %}">PDF letöltése ↓</a>
+  </section>
+  <section class="container section section-topless">
+    <iframe class="pdf-reader"
+            src="{% url 'document' document.pk %}?nezet=olvasas"
+            title="{{ document.title }} – PDF-olvasó"></iframe>
+    <p class="reader-note">Ha a böngésződ nem jeleníti meg a PDF-et, <a href="{% url 'document' document.pk %}">töltsd le a dokumentumot</a>, és nyisd meg a saját PDF-olvasódban.</p>
+  </section>
+{% endblock %}

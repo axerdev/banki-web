@@ -1,0 +1,9 @@
+{% load static %}<article class="post-card"><a href="{{ post.get_absolute_url }}"><div class="story-cover">{% if post.cover %}<img src="{{ post.cover.url }}"
+                                                                                                                                   alt="{{ post.cover_alt }}"
+                                                                                                                                   width="800"
+                                                                                                                                   height="500"
+                                                                                                                                   loading="lazy">{% else %}<img src="{% static 'img/workshop.svg' %}"
+                                                                                                                                                                 alt=""
+                                                                                                                                                                 width="800"
+                                                                                                                                                                 height="500"
+                                                                                                                                                                 loading="lazy">{% endif %}<span class="tag">{{ post.get_category_display }}</span></div><div class="meta"><time datetime="{{ post.published_at|date:'c' }}">{{ post.published_at|date:'Y. m. d.' }}</time><span aria-hidden="true">{% include "school/partials/arrow.html" %}</span></div><h2>{{ post.title }}</h2><p>{{ post.excerpt }}</p></a></article>

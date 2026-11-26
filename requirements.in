@@ -1,0 +1,10 @@
+Django>=5.2,<5.3
+Pillow>=12,<13
+nh3>=0.3,<0.4
+gunicorn>=23,<24
+whitenoise>=6.9,<7
+django-axes>=8,<9
+django-otp>=1.7,<2
+argon2-cffi>=25,<26
+python-dotenv>=1,<2
+defusedxml>=0.7,<1

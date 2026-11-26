@@ -1,0 +1,53 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{% block title %}{{ site.name }}{% endblock %}</title>
+    <meta name="description"
+          content="{% block description %}{{ site.hero_intro|truncatechars:155 }}{% endblock %}">
+    <meta name="theme-color" content="#172b43">
+    <meta property="og:title"
+          content="{% block og_title %}{{ site.name }}{% endblock %}">
+    <meta property="og:type" content="website">
+    <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    <script src="{% static 'js/site.js' %}" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#tartalom">Ugrás a tartalomra</a>
+    {% if site.announcement %}<div class="notice"><div class="container notice-inner"><span><span class="notice-dot" aria-hidden="true"></span>{{ site.announcement }}</span>{% if site.announcement_url %}<a href="{{ site.announcement_url }}">{{ site.announcement_label }} <span aria-hidden="true">{% include "school/partials/arrow.html" %}</span></a>{% endif %}</div></div>{% endif %}
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand"
+           href="{% url 'home' %}"
+           aria-label="{{ site.name }} – főoldal"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>{{ site.short_name }}</strong><small>{{ site.subtitle }}</small></span></a>
+        <button class="menu-toggle"
+                aria-expanded="false"
+                aria-controls="main-nav">Menü <span aria-hidden="true">☰</span></button>
+        <nav id="main-nav" aria-label="Fő navigáció">
+          <a href="{% url 'home' %}"
+             {% if nav == 'home' %}aria-current="page"{% endif %}>Főoldal</a>
+          <a href="{% url 'news' %}"
+             {% if nav == 'news' %}aria-current="page"{% endif %}>Hírek</a>
+          <a href="{% url 'current' %}"
+             {% if nav == 'current' %}aria-current="page"{% endif %}>Iskolai élet</a>
+          <a href="{% url 'alumni' %}"
+             {% if nav == 'alumni' %}aria-current="page"{% endif %}>Öregdiákok</a>
+          <a class="nav-admission"
+             href="{% url 'admissions' %}"
+             {% if nav == 'admissions' %}aria-current="page"{% endif %}>Felvételizőknek <span aria-hidden="true">{% include "school/partials/arrow.html" %}</span></a>
+        </nav>
+      </div>
+    </header>
+    <main id="tartalom">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer"><div class="container footer-top"><div class="footer-brand"><a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>{{ site.short_name }}</strong><small>{{ site.subtitle }}</small></span></a><p>Teret a tudásnak.<br>Helyet egymásnak.</p>{% if site.demo_mode %}<span class="demo-label">Bemutatóoldal · mintatartalom</span>{% endif %}</div><div><h2>Találkozzunk!</h2><p>{{ site.address|default:'Az iskola címe hamarosan.' }}</p>{% if site.email %}<a href="mailto:{{ site.email }}">{{ site.email }}</a>{% endif %}{% if site.phone %}<p>{{ site.phone }}</p>{% endif %}<p class="muted">{{ site.office_hours }}</p></div><div><h2>Jó helyen jársz</h2><a href="{% url 'admissions' %}">Felvételizőknek</a><a href="{% url 'current' %}">Diákoknak, szülőknek, tanároknak</a><a href="{% url 'alumni' %}">Öregdiákoknak</a><a href="{% url 'news' %}">Hírek és történetek</a></div></div><div class="container footer-bottom"><span>© {% now "Y" %} {{ site.name }}</span><div>{% for p in footer_pages %}<a href="{{ p.get_absolute_url }}">{{ p.title }}</a>{% endfor %}</div><a href="#tartalom">Vissza fel ↑</a></div></footer>
+    <dialog id="lightbox" aria-label="Kép nagyítása">
+      <button class="lightbox-close" aria-label="Nagyított kép bezárása">Bezárás ×</button><img alt="">
+      <p></p>
+    </dialog>
+  </body>
+</html>

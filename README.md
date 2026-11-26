@@ -1,6 +1,4 @@
-# TÉR — iskolai weboldal alap
-
-Többoldalas, magyar nyelvű, saját Linux-szerveren futtatható Django-projekt. A **Tér Gimnázium kitalált név**, az összes kezdőtartalom cserélhető. A grafikai irány: sötétkék, visszafogott sárga, törtfehér; erős tipográfia, szerkesztett rácsok, plakátszerű részletek. A csomag a teljes, módosítható forrást tartalmazza.
+Többoldalas, magyar nyelvű, saját Linux-szerveren futtatható Django-projekt. az összes kezdőtartalom cserélhető. A grafikai irány: sötétkék, visszafogott sárga, törtfehér; erős tipográfia, szerkesztett rácsok, plakátszerű részletek. A csomag a teljes, módosítható forrást tartalmazza.
 
 ## 1. Gyors indítás a saját gépeden
 

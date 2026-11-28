@@ -1,0 +1,1 @@
+<figure class="photo-card"><a href="{% url 'media' 'galeria' photo.pk %}" data-image data-caption="{{ photo.name }}"><img src="{% url 'media' 'galeria' photo.pk %}?size=thumb" alt="{{ photo.name }}" loading="lazy"><span class="image-open">Nagyítás ↗</span></a><figcaption>{{ photo.name }}</figcaption></figure>

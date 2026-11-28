@@ -1,260 +1,114 @@
-"""Idempotens mintaadatok: meglévő szöveget és felhasználót nem ír felül."""
-
-from datetime import timedelta
-from pathlib import Path
+"""Kizárólag helyi bemutatóadatok; nincs valódi diák vagy fénykép."""
+from datetime import date,time,timedelta
+from io import BytesIO
 from django.conf import settings
-from django.core.files import File
-from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.base import BaseCommand, CommandError
+from django.core.files.base import ContentFile
 from django.utils import timezone
-from school.models import (
-    SiteSettings,
-    InfoPage,
-    Post,
-    PostImage,
-    Album,
-    AlbumImage,
-    Teacher,
-    Program,
-    Event,
-)
+from PIL import Image, ImageDraw, ImageFont
+from school.models import Teacher,SchoolClass,SchoolYear,Tableau,Post,Lesson,Achievement,Program,Book,GalleryImage,Timetable,TimetableEntry
 
+def sample_image(label="DEMO - 12.A - 2026"):
+    image=Image.new('RGB',(2400,1500),'#f6f4ee'); draw=ImageDraw.Draw(image)
+    draw.rectangle((40,40,2360,1460),outline='#19374a',width=8)
+    draw.text((140,120),label,fill='#19374a',font_size=95)
+    draw.text((140,255),'Tesztabra. Nem valodi diakok vagy tablok.',fill='#963e46',font_size=45)
+    for row in range(3):
+        for col in range(6):
+            x=150+col*360;y=400+row*320
+            draw.rectangle((x,y,x+280,y+210),fill='#e1e6e3',outline='#19374a',width=3)
+            draw.text((x+25,y+230),f'Minta {row*6+col+1:02}',fill='#19374a',font_size=32)
+    data=BytesIO();image.save(data,format='JPEG',quality=93);return data.getvalue()
+
+def sample_pdf():
+    objects=[]
+    def obj(text): objects.append(text.encode('ascii'));return len(objects)
+    obj('<< /Type /Catalog /Pages 2 0 R >>')
+    obj('<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>')
+    obj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+    for n in range(1,4):
+        stream=f'BT /F1 30 Tf 60 700 Td (DEMO - Jubileumi konyv) Tj 0 -60 Td /F1 20 Tf ({n}. oldal / 3) Tj 0 -50 Td (Ez egy technikai mintadokumentum.) Tj ET'
+        obj(f'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {len(objects)+2} 0 R >>')
+        obj(f'<< /Length {len(stream)} >>\nstream\n{stream}\nendstream')
+    data=b'%PDF-1.4\n';offsets=[0]
+    for n,o in enumerate(objects,1): offsets.append(len(data));data+=f'{n} 0 obj\n'.encode()+o+b'\nendobj\n'
+    xref=len(data);data+=f'xref\n0 {len(objects)+1}\n0000000000 65535 f \n'.encode()
+    for offset in offsets[1:]: data+=f'{offset:010d} 00000 n \n'.encode()
+    data+=f'trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF'.encode()
+    return data
+
+def timetable_image(class_name, rows):
+    """A demó tanórákból rajzolt pontos teszttábla, saját mintaszöveggel."""
+    image = Image.new('RGB',(2200,1440),'white'); draw = ImageDraw.Draw(image)
+    draw.text((60,30),f'{class_name} - MINTA ORAREND',fill='#19374a',font_size=64)
+    draw.text((60,115),'Bemutatoadat. Nem az iskola ervenyes orarendje.',fill='#963e46',font_size=32)
+    left,top,cell_w,cell_h=160,220,220,220
+    for period in range(1,10):
+        x=left+(period-1)*cell_w
+        draw.text((x+80,165),str(period),fill='black',font_size=40)
+        draw.line((x,top,x,top+5*cell_h),fill='#a4aeb1',width=2)
+    for day,label in enumerate(['Hetfo','Kedd','Szerda','Csut.','Pentek'],1):
+        y=top+(day-1)*cell_h
+        draw.text((18,y+85),label,fill='black',font_size=30)
+        draw.line((0,y,2140,y),fill='black',width=3)
+        day_rows=[row for row in rows if row['day']==day]
+        for row in day_rows:
+            x=left+(row['period']-1)*cell_w
+            split=bool(row['group'])
+            offset=110 if row['group'].startswith('2.') else 0
+            height=110 if split else cell_h
+            width=cell_w*row['period_count']
+            draw.rectangle((x,y+offset,x+width,y+offset+height),fill='white',outline='#8f999c',width=2)
+            short={'Matematika':'Mat','Magyar nyelv':'Magy','Tortenelem':'Tori','Angol nyelv':'Angol','Digitalis kultura':'Dig.kult.','Testneveles':'Tesi','Szakmai alapok':'Szakalap'}[row['subject']]
+            draw.text((x+16,y+offset+25),short,fill='#19374a',font_size=36)
+            draw.text((x+16,y+offset+75 if split else y+150),row['group'] or row['room'],fill='#52636b',font_size=23)
+    draw.rectangle((0,top,2140,top+5*cell_h),outline='black',width=4)
+    data=BytesIO();image.save(data,'PNG');return data.getvalue()
 
 class Command(BaseCommand):
-    help = "Szerkeszthető, egyértelműen jelölt mintaadatok létrehozása. Nincs automatikus adminfiók."
-
-    @transaction.atomic
-    def handle(self, **options):
-        SiteSettings.objects.get_or_create(
-            pk=1,
-            defaults={
-                "history": "<p>Vannak helyek, amelyek nemcsak a tudásról szólnak, hanem azokról is, akikkel együtt szerezzük meg. A Tér egy ilyen iskola lehetne.</p><p>Ez a történet még a tiétekre vár. Írjátok ide az alapítás évét, a fontos fordulópontokat, a hagyományokat és azokat az embereket, akik formálták az intézményt.</p>",
-                "building_text": "<p>Fényes tantermek, közös terek és hely az új ötleteknek. Itt mutathatjátok be az iskola épületét, szaktantermeit, könyvtárát, sportolási lehetőségeit és akadálymentes megközelítését.</p>",
-                "announcement": "Új fejezet előtt? Ismerd meg a képzéseinket.",
-                "admission_intro": "Minden jó történet egy kérdéssel kezdődik. Miben vagy jó? Mi érdekel igazán? Fedezd fel a lehetőségeidet, és találd meg a saját irányodat.",
-                "current_intro": "Órarendek, ismerős arcok és a legfontosabb tudnivalók. Minden, amire egy iskolai héten szükséged lehet.",
-                "alumni_intro": "Egy tabló, egy régi osztálykép, egy ismerős név. Nézz vissza azokra az évekre, amelyek összekötnek bennünket.",
-                "address": "1234 Mintaváros, Iskola utca 1. (mintacím)",
-                "email": "titkarsag@example.com",
-                "office_hours": "Hétfő–péntek 8:00–15:00 · minta",
-            },
-        )
-        posts = [
-            (
-                "otletekbol-kozos-elmeny",
-                "Ötletekből közös élmény: ilyen volt a projektnap",
-                "Egy nap, amikor a kérdésekből tervek, a tervekből pedig működő alkotások születtek. Nézz be a műhelyekbe!",
-                "iskolai-elet",
-                1,
-                True,
-            ),
-            (
-                "nyitott-ajtok-uj-lehetosegek",
-                "Nyitott ajtók, új lehetőségek",
-                "Ismerd meg a képzéseket, nézz körül az épületben, és találkozz azokkal, akiktől majd tanulhatsz.",
-                "felveteli",
-                3,
-                False,
-            ),
-            (
-                "kozos-siker",
-                "Amikor a közös munka eredményt hoz",
-                "Felkészülés, kitartás és egy csapat, amelyre mindig lehet számítani. Így születnek a közös sikerek.",
-                "eredmenyek",
-                6,
-                False,
-            ),
-            (
-                "iskolai-tudnivalok",
-                "Minden fontos tudnivaló egy helyen",
-                "Órarendek, tantestület és letölthető dokumentumok: összegyűjtöttük, amit érdemes kéznél tartani.",
-                "kozerdeku",
-                8,
-                False,
-            ),
-            (
-                "konyvek-kozott",
-                "Egy csendes sarok, ezer új világ",
-                "Egy könyv, egy beszélgetés, egy új nézőpont. A könyvtár a találkozások tere is.",
-                "iskolai-elet",
-                12,
-                False,
-            ),
-            (
-                "alkoto-delutan",
-                "Hely az ötleteknek: alkotó délután",
-                "Kipróbálni valami újat, együtt gondolkodni, és közben felfedezni a saját hangunkat.",
-                "iskolai-elet",
-                15,
-                False,
-            ),
-        ]
-        for slug, title, excerpt, category, days, featured in posts:
-            post, created = Post.objects.get_or_create(
-                slug=slug,
-                defaults={
-                    "title": title,
-                    "excerpt": excerpt,
-                    "category": category,
-                    "body": "<p><strong>Ez egy szerkeszthető mintabejegyzés.</strong> A cím, a bevezető, a szöveg és a képek az adminfelületen cserélhetők.</p><h2>A történet itt kezdődik</h2><p>Ide kerül az esemény részletes leírása. Mit csináltak a diákok? Mi volt a nap legfontosabb pillanata? A rövid bekezdések és a világos alcímek könnyen olvashatóvá teszik a beszámolót.</p><blockquote>A jó történetekben mindig van valami közös.</blockquote><h2>Amit érdemes tudni</h2><ul><li>Az időpontokat és helyszíneket ellenőrizzétek közzététel előtt.</li><li>A képekhez adjatok rövid, érthető képaláírást.</li><li>A személyes adatok és fotók nyilvánosságát az iskola kezelje jóváhagyott eljárás szerint.</li></ul>",
-                    "status": "published",
-                    "featured": featured,
-                    "published_at": timezone.now() - timedelta(days=days),
-                },
-            )
-            asset = (
-                settings.BASE_DIR
-                / "static"
-                / "demo"
-                / ("campus.webp" if category == "felveteli" else "workshop.webp")
-            )
-            if created and asset.exists():
-                with asset.open("rb") as f:
-                    post.cover.save(asset.name, File(f), save=False)
-                post.cover_alt = (
-                    "Szemléltető grafika; az iskola saját fényképére cserélhető"
-                )
-                post.save()
-                if featured:
-                    with asset.open("rb") as f:
-                        PostImage.objects.create(
-                            post=post,
-                            image=File(f, name=asset.name),
-                            caption="Kreatív műhely – mintaillusztráció",
-                        )
-        for i, (title, slug, intro) in enumerate(
-            [
-                (
-                    "Általános gimnáziumi képzés",
-                    "altalanos",
-                    "Biztos alapok, széles látókör és idő arra, hogy megtaláld, mi érdekel igazán.",
-                ),
-                (
-                    "Emelt szintű angol nyelv",
-                    "angol",
-                    "Nyelvtudás, amely kapukat nyit. Kommunikáció, kultúra és új nézőpontok.",
-                ),
-                (
-                    "Digitális kultúra és informatika",
-                    "informatika",
-                    "Alkotás a digitális térben. Logikus gondolkodás, programozás és saját projektek.",
-                ),
-            ]
-        ):
-            Program.objects.get_or_create(
-                slug=slug,
-                defaults={
-                    "title": title,
-                    "code": f"000{i+1}",
-                    "intro": intro,
-                    "order": i,
-                    "body": "<p><strong>Minta képzési leírás, nem hivatalos felvételi ajánlat.</strong> Ezt cseréljétek a tényleges tanulmányi terület ismertetőjére.</p><h2>Kinek ajánljuk?</h2><p>Írjátok le, milyen érdeklődésű diákoknak szól a képzés.</p><h2>Mit fogsz tanulni?</h2><ul><li>Kiemelt tantárgyak és óraszámok.</li><li>Projektek, szakkörök és választható programok.</li><li>Továbbtanulási lehetőségek.</li></ul><h2>Jelentkezés és követelmények</h2><p>Ide kerül a hiteles tagozatkód, a felvételi követelmény, a pontszámítás és az aktuális hivatalos tájékoztató hivatkozása.</p>",
-                    "published": True,
-                },
-            )
-        for index, (name, subjects, role) in enumerate(
-            [
-                ("Minta Anna", "magyar nyelv és irodalom", "9. A osztályfőnöke"),
-                ("Minta Balázs", "matematika, fizika", "Munkaközösség-vezető"),
-                ("Minta Eszter", "angol nyelv", "10. A osztályfőnöke"),
-                ("Minta Dániel", "digitális kultúra", "Iskolai projektek"),
-                ("Minta Júlia", "történelem", ""),
-                ("Minta Márton", "testnevelés", ""),
-            ]
-        ):
-            Teacher.objects.get_or_create(
-                name=name, defaults={"subjects": subjects, "role": role, "order": index}
-            )
-        for slug, title, kind, year, asset_name in [
-            ("tablo-2025-a", "12. A · egy közös fejezet", "tablo", 2025, "album.webp"),
-            ("tablo-2024-b", "12. B · emlékek a falon", "tablo", 2024, "album.webp"),
-            ("tablo-2023-a", "12. A · ismerős arcok", "tablo", 2023, "album.webp"),
-            ("osztaly-9a", "9. A osztály", "class", timezone.now().year, "album.webp"),
-            (
-                "osztaly-10a",
-                "10. A osztály",
-                "class",
-                timezone.now().year,
-                "album.webp",
-            ),
-            (
-                "epulet",
-                "Az iskola épülete",
-                "building",
-                timezone.now().year,
-                "campus.webp",
-            ),
-            (
-                "alkototer",
-                "Tantermek és műhelyek",
-                "building",
-                timezone.now().year,
-                "workshop.webp",
-            ),
-        ]:
-            album, created = Album.objects.get_or_create(
-                slug=slug,
-                defaults={
-                    "title": title,
-                    "year": year,
-                    "kind": kind,
-                    "description": "Szemléltető album. A grafikát saját, közzétételre jóváhagyott fényképre cserélhetitek.",
-                    "published": True,
-                },
-            )
-            asset = settings.BASE_DIR / "static" / "demo" / asset_name
-            if created and asset.exists():
-                with asset.open("rb") as f:
-                    AlbumImage.objects.create(
-                        album=album,
-                        image=File(f, name=asset.name),
-                        caption=f"{title} – mintaillusztráció",
-                    )
-        for n, (title, offset, detail) in enumerate(
-            [
-                ("Nyílt nap · mintaesemény", 14, "09:00–13:00 · az iskola épülete"),
-                ("Közös alkotónap · mintaesemény", 25, "14:00–17:00 · műhelyek"),
-                ("Felvételi tájékoztató · mintaesemény", 40, "17:00 · díszterem"),
-            ]
-        ):
-            Event.objects.get_or_create(
-                title=title,
-                defaults={
-                    "date": timezone.localdate() + timedelta(days=offset),
-                    "detail": detail,
-                    "order": n,
-                    "published": True,
-                },
-            )
-        pages = [
-            (
-                "adatvedelem",
-                "Adatvédelmi tájékoztató",
-                "<h2>Kitöltendő vázlat</h2><p>Ez a szöveg nem kész adatvédelmi tájékoztató. Az intézmény saját adatkezeléséhez szükséges végleges szöveg helye.</p><ul><li>Adatkezelő neve, címe és elérhetősége: [KITÖLTENDŐ]</li><li>Adatvédelmi kapcsolattartó: [KITÖLTENDŐ]</li><li>A weboldal adatkezelései, céljai, jogalapjai és megőrzési ideje: [KITÖLTENDŐ]</li><li>Tárhelyszolgáltató, adatfeldolgozók, érintetti jogok és jogorvoslat: [KITÖLTENDŐ]</li><li>Diákfotók, tablók és közlemények közzétételének intézményi szabályai: [KITÖLTENDŐ]</li></ul><h2>Technikai kiindulás</h2><p>A kezdőprojekt nem tölt be külső analitikát, reklámot, betűkészletet vagy videóbeágyazást. A szerkesztőségi belépés munkamenet- és CSRF-sütiket használ. A végleges tájékoztatót a ténylegesen bekapcsolt szolgáltatásokhoz kell igazítani.</p>",
-            ),
-            (
-                "impresszum",
-                "Impresszum",
-                "<p><strong>Kitöltendő intézményi adatok.</strong></p><ul><li>Intézmény teljes neve és székhelye: [KITÖLTENDŐ]</li><li>OM-azonosító és fenntartó: [KITÖLTENDŐ]</li><li>Kapcsolattartási adatok: [KITÖLTENDŐ]</li><li>Tárhelyszolgáltató és honlapfelelős: [KITÖLTENDŐ]</li></ul>",
-            ),
-            (
-                "akadalymentesseg",
-                "Akadálymentesség",
-                "<p>Ez a nyilatkozat helye; nem megfelelőségi igazolás.</p><p>A sablon billentyűzettel kezelhető navigációt, látható fókuszjelzést, képleírásokat és csökkentett mozgásra reagáló megjelenést tartalmaz. A végleges tartalom és a PDF-ek akadálymentességét külön ellenőrizni kell.</p><p>Ismert korlátozások, felmérés dátuma és visszajelzési csatorna: [KITÖLTENDŐ].</p>",
-            ),
-            (
-                "kozerdeku",
-                "Közérdekű adatok",
-                "<h2>Nyilvános intézményi dokumentumok</h2><p>Itt helyezhetők el a közzétételi lista, a pedagógiai program, az SZMSZ, a házirend és más intézményi tájékoztatók hivatkozásai. Az intézmény pontos kötelezettségeihez igazított, ellenőrzött tartalommal töltsétek fel.</p><p>Intézményi felelős és frissítés rendje: [KITÖLTENDŐ].</p>",
-            ),
-        ]
-        for n, (slug, title, body) in enumerate(pages):
-            InfoPage.objects.get_or_create(
-                slug=slug,
-                defaults={"title": title, "body": body, "published": True, "order": n},
-            )
-        self.stdout.write(
-            self.style.SUCCESS(
-                "Mintaadatok elkészültek. Meglévő tartalom változatlan. Minden minta cserélendő élesítés előtt."
-            )
-        )
+    help='Jelolt bemutatoadatok: 8 osztaly, 8 tanar, 4 hir, 8 eredmeny es orarendek.'
+    def handle(self,*args,**options):
+        if not settings.DEBUG:
+            raise CommandError('Demóadat csak DEBUG=1 módban hozható létre.')
+        year,_=SchoolYear.objects.get_or_create(name='2026/2027')
+        teacher_data=[('Kovács Anna','Matematika'),('Nagy Péter','Informatika'),('Szabó Éva','Magyar nyelv és irodalom'),('Tóth Gábor','Történelem'),('Varga Júlia','Angol nyelv'),('Kiss Tamás','Testnevelés'),('Horváth Eszter','Szakmai alapok'),('Farkas András','Szakmai gyakorlat')]
+        teachers=[Teacher.objects.get_or_create(name='DEMO – '+name,defaults={'subjects':subject,'role':'Bemutató oktató','published':True})[0] for name,subject in teacher_data]
+        program,_=Program.objects.get_or_create(name='DEMO – Informatikai képzés',defaults={'kind':'Technikum','duration':'5 év','description':'Bemutatóadat. Nem aktuális felvételi ajánlat.','published':True})
+        program_b,_=Program.objects.get_or_create(name='DEMO – Műszaki képzés',defaults={'kind':'Technikum','duration':'5 év','description':'Bemutatóadat: műszaki alapismeretek, tervezés és gyakorlati műhelymunka.','published':True})
+        classes=[]
+        subjects=['Matematika','Magyar nyelv','Tortenelem','Angol nyelv','Digitalis kultura','Testneveles']
+        teacher_index=[0,2,3,4,1,5]
+        times=[('07:40','08:25'),('08:30','09:15'),('09:25','10:10'),('10:30','11:15'),('11:25','12:10'),('12:20','13:05'),('13:15','14:00'),('14:10','14:55'),('15:00','15:45')]
+        for index,name in enumerate(['9.A','9.B','10.A','10.B','11.A','11.B','12.A','12.B']):
+            classroom,new=SchoolClass.objects.get_or_create(name='DEMO '+name,year=year,defaults={'teacher':teachers[index],'program':program if index%2==0 else program_b,'student_count':24+index,'published':True})
+            classes.append(classroom)
+            if new: classroom.photo.save('demo.jpg',ContentFile(sample_image('DEMO - '+name+' - 2026/2027')))
+            rows=[]
+            for day in range(1,6):
+                for period in range(1,7):
+                    subject_idx=(period+day+index-2)%6
+                    rows.append(dict(day=day,period=period,period_count=1,starts=time.fromisoformat(times[period-1][0]),ends=time.fromisoformat(times[period-1][1]),subject=subjects[subject_idx],teacher=teachers[teacher_index[subject_idx]].name,room=str(101+index),group='',weeks='1'))
+            for group,teacher in [('1. csoport',teachers[6]),('2. csoport',teachers[7])]:
+                rows.append(dict(day=2,period=8,period_count=2,starts=time(14,10),ends=time(15,45),subject='Szakmai alapok',teacher=teacher.name,room='Műhely',group=group,weeks='1'))
+            edition,new=Timetable.objects.get_or_create(school_class=classroom,title='DEMO – heti órarend',valid_from=date(2026,9,1),defaults={'published':True})
+            if new:
+                edition.original.save(f'demo-{name}.png',ContentFile(timetable_image(name,rows)))
+                TimetableEntry.objects.bulk_create([TimetableEntry(timetable=edition,**row) for row in rows])
+        for year_number in range(2023,2027):
+            tableau,new=Tableau.objects.get_or_create(class_name='DEMO 12.A',year=year_number,defaults={'published':True})
+            if new: tableau.image.save('demo.jpg',ContentFile(sample_image(f'DEMO - 12.A - {year_number}')))
+        covers=list(GalleryImage.objects.filter(published=True))
+        articles=[('Nyílt nap az iskolában','news','Ismerd meg képzéseinket, tantermeinket és az iskolai életet a nyílt nap alkalmával!'),
+          ('Diákjaink legújabb eredményei','news','Büszkék vagyunk tanulóink tanulmányi, szakmai és sportversenyeken elért sikereire.'),
+          ('Iskolai programok és események','events','Tekintsd meg a közelmúlt eseményeit, programjait és a diákélet fontos pillanatait!'),
+          ('Modern oktatás, új lehetőségek','news','Fedezd fel, milyen környezetben és milyen lehetőségek mellett tanulhatnak diákjaink.')]
+        for i,(title,category,summary) in enumerate(articles):
+            Post.objects.get_or_create(import_key=f'demo:home:{i}',defaults={'title':'DEMO – '+title,'category':category,'summary':summary,
+                'body':'<p><strong>Ez egy példa-bejegyzés, nem valódi eseményhirdetés.</strong></p><p>'+summary+'</p><h2>Próbáld ki a szerkesztőt!</h2><p>A szöveg, a borítókép és a megjelenés időpontja az adminfelületen módosítható.</p>',
+                'author_name':'Bemutató szerkesztőség','date':timezone.now()-timedelta(days=i),'gallery_cover':covers[i%len(covers)] if covers else None,'published':True})
+        results=[('sport','Atlétika','Városi futóverseny','1. helyezés'),('it','','Programozó csapatverseny','2. helyezés'),('academic','','Matematikaverseny','3. helyezés'),('professional','','Műszaki tervezőverseny','Különdíj'),('sport','Labdarúgás','Iskolák kupája','2. helyezés'),('academic','','Angol nyelvi verseny','1. helyezés'),('it','','Robotika kihívás','Döntős'),('sport','Kosárlabda','Városi bajnokság','3. helyezés')]
+        for i,(kind,sport,event,result) in enumerate(results):
+            Achievement.objects.get_or_create(student=f'DEMO {i+1}. csapat',school_class=classes[i],event='DEMO – '+event,defaults={'kind':kind,'sport':sport,'result':result,'date':date(2026,10,5)+timedelta(days=i*3),'description':'Bemutatóadat a keresők és szűrők kipróbálásához.','published':True})
+        book,new=Book.objects.get_or_create(name='DEMO – Jubileumi könyv',defaults={'published':not Book.objects.filter(published=True).exists()})
+        if new: book.pdf.save('demo.pdf',ContentFile(sample_pdf()))
+        self.stdout.write(self.style.SUCCESS('A bemutatóadatok elkészültek. A meglévő tartalmakat nem írtuk felül.'))

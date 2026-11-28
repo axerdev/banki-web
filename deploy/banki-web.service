@@ -1,0 +1,22 @@
+[Unit]
+Description=Banki Donat school website
+After=network.target
+
+[Service]
+User=banki
+Group=banki
+WorkingDirectory=/srv/banki-web
+EnvironmentFile=/etc/banki-web.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/srv/banki-web/.venv/bin/python serve.py
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/banki-web/data
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

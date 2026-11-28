@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block title %}Iskolánkról{% endblock %}{% block content %}<article class="institution-page about">
+{% include 'partials/title.html' with title='Iskolánkról' subtitle='Tudás, szakértelem és lehetőségek a jövő generációjának.' %}
+<div class="wrap page-body"><div class="access-grid">
+<a href="{% url 'page' 'tortenet' %}"><h2>Történetünk →</h2><p>Ismerd meg az intézmény múltját és névadóját!</p></a>
+<a href="{% url 'page' 'epulet' %}"><h2>Az iskola épülete →</h2><p>Tanulási környezetünk és közösségi tereink.</p></a>
+<a href="{% url 'teachers' %}"><h2>Oktatóink →</h2><p>A tanári kar és az oktatott tantárgyak.</p></a>
+</div></div></article>{% endblock %}

@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block title %}{{ page.title }}{% endblock %}{% block content %}{% include 'partials/title.html' with title=page.title %}<article class="wrap article prose">{{ page.body|safe }}</article>{% endblock %}

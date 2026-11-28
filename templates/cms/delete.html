@@ -1,0 +1,1 @@
+{% extends 'cms/base.html' %}{% block content %}<h1>Törlés megerősítése</h1><p>Biztosan törlöd ezt a tartalmat?</p><p class="delete-object">{{ obj }}</p><form method="post" class="button-row">{% csrf_token %}<button class="button danger">Törlés</button><a class="button secondary" href="{% url 'cms-list' key %}">Mégse</a></form>{% endblock %}

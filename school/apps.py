@@ -1,6 +1,5 @@
 from django.apps import AppConfig
 
-
 class SchoolConfig(AppConfig):
-    name = "school"
-    verbose_name = "Iskolai tartalmak"
+    name = 'school'
+    verbose_name = 'Iskolai tartalmak'

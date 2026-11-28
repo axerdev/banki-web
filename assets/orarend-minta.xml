@@ -1,0 +1,20 @@
+<timetable importtype="database">
+  <classes columns="id,name,short"><class id="C1" name="9.A" short="9.A"/><class id="C2" name="9.B" short="9.B"/></classes>
+  <subjects columns="id,name"><subject id="S1" name="Matematika"/><subject id="S2" name="Szakmai alapok"/></subjects>
+  <teachers columns="id,name"><teacher id="T1" name="Minta Oktató"/><teacher id="T2" name="Másik Minta Oktató"/></teachers>
+  <classrooms columns="id,name"><classroom id="R1" name="101"/><classroom id="R2" name="Műhely"/></classrooms>
+  <groups columns="id,name,classid"><group id="G1" name="1. csoport" classid="C1"/><group id="G2" name="2. csoport" classid="C1"/></groups>
+  <periods columns="period,starttime,endtime"><period period="1" starttime="7:40" endtime="8:25"/><period period="8" starttime="14:10" endtime="14:55"/><period period="9" starttime="15:00" endtime="15:45"/></periods>
+  <lessons columns="id,classids,subjectid,teacherids,classroomids,groupids,periodspercard">
+    <lesson id="L1" classids="C1" subjectid="S1" teacherids="T1" classroomids="R1" periodspercard="1"/>
+    <lesson id="L2" classids="C1" subjectid="S2" teacherids="T1" classroomids="R2" groupids="G1" periodspercard="2"/>
+    <lesson id="L3" classids="C1" subjectid="S2" teacherids="T2" classroomids="R1" groupids="G2" periodspercard="2"/>
+    <lesson id="L4" classids="C2" subjectid="S1" teacherids="T1" classroomids="R1" periodspercard="1"/>
+  </lessons>
+  <cards columns="lessonid,days,period,weeks">
+    <card lessonid="L1" days="10000" period="1" weeks="1"/>
+    <card lessonid="L2" days="01000" period="8" weeks="1"/>
+    <card lessonid="L3" days="01000" period="8" weeks="1"/>
+    <card lessonid="L4" days="00100" period="1" weeks="1"/>
+  </cards>
+</timetable>

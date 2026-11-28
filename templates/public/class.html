@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block title %}{{ school_class.name }}{% endblock %}{% block content %}
+<div class="wrap class-detail">
+  <a class="back-link" href="{% url 'students' %}?year={{ school_class.year_id }}">← Osztályok</a>
+  <header class="class-detail-heading"><div><h1>{{ school_class.name }}</h1><p>{{ school_class.year.name }} tanév</p></div><a class="button" href="{% url 'timetable' %}?class={{ school_class.pk }}">Osztály órarendje →</a></header>
+  <div class="class-detail-grid">
+    <section class="class-detail-info" aria-label="Osztályadatok és hivatkozások">
+      <dl class="class-detail-facts">
+        <div><dt>Osztályfőnök</dt><dd>{{ school_class.teacher.name|default:'Feltöltés alatt' }}</dd></div>
+        <div><dt>Képzés</dt><dd>{% if school_class.program and school_class.program.published %}<a href="{% url 'program' school_class.program.pk %}">{{ school_class.program.name }}</a>{% else %}{{ school_class.program.name|default:'Feltöltés alatt' }}{% endif %}</dd></div>
+        <div><dt>Létszám</dt><dd>{{ school_class.student_count }} fő</dd></div>
+      </dl>
+      <nav class="class-detail-links" aria-label="Az osztály eredményei"><a href="{% url 'achievements' %}?class={{ school_class.pk }}">Versenyeredmények <span aria-hidden="true">→</span></a><a href="{% url 'sports' %}?class={{ school_class.pk }}">Sporteredmények <span aria-hidden="true">→</span></a></nav>
+    </section>
+    <section class="class-detail-picture" aria-label="Osztálykép">
+      {% if school_class.photo %}<a href="{% url 'media' 'osztaly' school_class.pk %}" data-image data-caption="{{ school_class.name }} · {{ school_class.year }}"><img src="{% url 'media' 'osztaly' school_class.pk %}" alt="{{ school_class.name }} osztályképe"><span>Osztálykép nagyítása <span aria-hidden="true">↗</span></span></a>{% else %}<div class="class-picture-empty"><h2>Osztálykép</h2><p>Az osztálykép feltöltés alatt áll.</p></div>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

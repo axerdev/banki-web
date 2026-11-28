@@ -1,0 +1,3 @@
+{% extends 'base.html' %}{% block title %}Kapcsolat{% endblock %}{% block content %}<article class="institution-page contact">
+{% include 'partials/title.html' with title='Kapcsolat' subtitle='Bánki Donát Intézményegység · Ajka' %}
+<div class="wrap page-body"><dl class="facts"><div><dt>Cím</dt><dd>8400 Ajka, Bródy Imre utca 2.</dd></div><div><dt>Telefon</dt><dd><a href="tel:+3688508200">+36 88 508 200</a></dd></div><div><dt>E-mail</dt><dd><a href="mailto:titkar@ajkaiszik.hu">titkar@ajkaiszik.hu</a></dd></div></dl><a class="text-link" href="{% url 'page' 'impresszum' %}">Intézményi adatok és impresszum →</a></div></article>{% endblock %}

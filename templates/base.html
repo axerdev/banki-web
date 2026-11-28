@@ -1,53 +1,16 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="hu">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>{% block title %}{{ site.name }}{% endblock %}</title>
-    <meta name="description"
-          content="{% block description %}{{ site.hero_intro|truncatechars:155 }}{% endblock %}">
-    <meta name="theme-color" content="#172b43">
-    <meta property="og:title"
-          content="{% block og_title %}{{ site.name }}{% endblock %}">
-    <meta property="og:type" content="website">
-    <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
-    <link rel="stylesheet" href="{% static 'css/site.css' %}">
-    <script src="{% static 'js/site.js' %}" defer></script>
-  </head>
-  <body>
-    <a class="skip-link" href="#tartalom">Ugrás a tartalomra</a>
-    {% if site.announcement %}<div class="notice"><div class="container notice-inner"><span><span class="notice-dot" aria-hidden="true"></span>{{ site.announcement }}</span>{% if site.announcement_url %}<a href="{{ site.announcement_url }}">{{ site.announcement_label }} <span aria-hidden="true">{% include "school/partials/arrow.html" %}</span></a>{% endif %}</div></div>{% endif %}
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand"
-           href="{% url 'home' %}"
-           aria-label="{{ site.name }} – főoldal"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>{{ site.short_name }}</strong><small>{{ site.subtitle }}</small></span></a>
-        <button class="menu-toggle"
-                aria-expanded="false"
-                aria-controls="main-nav">Menü <span aria-hidden="true">☰</span></button>
-        <nav id="main-nav" aria-label="Fő navigáció">
-          <a href="{% url 'home' %}"
-             {% if nav == 'home' %}aria-current="page"{% endif %}>Főoldal</a>
-          <a href="{% url 'news' %}"
-             {% if nav == 'news' %}aria-current="page"{% endif %}>Hírek</a>
-          <a href="{% url 'current' %}"
-             {% if nav == 'current' %}aria-current="page"{% endif %}>Iskolai élet</a>
-          <a href="{% url 'alumni' %}"
-             {% if nav == 'alumni' %}aria-current="page"{% endif %}>Öregdiákok</a>
-          <a class="nav-admission"
-             href="{% url 'admissions' %}"
-             {% if nav == 'admissions' %}aria-current="page"{% endif %}>Felvételizőknek <span aria-hidden="true">{% include "school/partials/arrow.html" %}</span></a>
-        </nav>
-      </div>
-    </header>
-    <main id="tartalom">
-      {% block content %}{% endblock %}
-    </main>
-    <footer class="site-footer"><div class="container footer-top"><div class="footer-brand"><a class="brand" href="{% url 'home' %}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>{{ site.short_name }}</strong><small>{{ site.subtitle }}</small></span></a><p>Teret a tudásnak.<br>Helyet egymásnak.</p>{% if site.demo_mode %}<span class="demo-label">Bemutatóoldal · mintatartalom</span>{% endif %}</div><div><h2>Találkozzunk!</h2><p>{{ site.address|default:'Az iskola címe hamarosan.' }}</p>{% if site.email %}<a href="mailto:{{ site.email }}">{{ site.email }}</a>{% endif %}{% if site.phone %}<p>{{ site.phone }}</p>{% endif %}<p class="muted">{{ site.office_hours }}</p></div><div><h2>Jó helyen jársz</h2><a href="{% url 'admissions' %}">Felvételizőknek</a><a href="{% url 'current' %}">Diákoknak, szülőknek, tanároknak</a><a href="{% url 'alumni' %}">Öregdiákoknak</a><a href="{% url 'news' %}">Hírek és történetek</a></div></div><div class="container footer-bottom"><span>© {% now "Y" %} {{ site.name }}</span><div>{% for p in footer_pages %}<a href="{{ p.get_absolute_url }}">{{ p.title }}</a>{% endfor %}</div><a href="#tartalom">Vissza fel ↑</a></div></footer>
-    <dialog id="lightbox" aria-label="Kép nagyítása">
-      <button class="lightbox-close" aria-label="Nagyított kép bezárása">Bezárás ×</button><img alt="">
-      <p></p>
-    </dialog>
-  </body>
-</html>
+{% load static %}<!doctype html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Bánki Donát Intézményegység, Ajka. Iskolai hírek, képzések, órarendek és digitális tablóarchívum."><title>{% block title %}Bánki Donát Intézményegység{% endblock %} · Ajka</title><link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml"><link rel="stylesheet" href="{% static 'site.css' %}"><script src="{% static 'site.js' %}" defer></script>{% block head %}{% endblock %}</head>
+<body><a class="skip" href="#main">Ugrás a tartalomra</a>
+<div class="utility"><div class="wrap"><span>Ajkai Gimnázium, Technikum, Szakképző Iskola, Általános Iskola, Sportiskola és Kollégium</span><a href="{% url 'contact' %}">Kapcsolat</a></div></div>
+<header class="header"><div class="wrap header-inner"><a class="brand" href="{% url 'home' %}" aria-label="Bánki Donát – főoldal"><img class="brand-logo" src="{% static 'banki-logo.png' %}" alt="Bánki Donát Intézményegység" width="100" height="100"></a><button class="menu-toggle" aria-expanded="false" aria-controls="navigation">Menü <span aria-hidden="true">☰</span></button><nav id="navigation" aria-label="Főmenü">
+<a href="{% url 'home' %}" {% if request.path == '/' %}aria-current="page"{% endif %}>Főoldal</a>
+<a href="{% url 'about' %}" {% if '/iskolank/' in request.path or request.path == '/tanarok/' %}aria-current="page"{% endif %}>Iskolánkról</a>
+<a href="{% url 'admissions' %}" {% if request.path == '/felvetelizok/' or '/kepzes/' in request.path %}aria-current="page"{% endif %}>Képzéseink</a>
+<a href="{% url 'students' %}" {% if request.path == '/diakok/' or request.path == '/orarendek/' %}aria-current="page"{% endif %}>Diákok</a>
+<a href="{% url 'gallery' %}" {% if request.path == '/galeria/' %}aria-current="page"{% endif %}>Galéria</a>
+<a href="{% url 'contact' %}" {% if request.path == '/kapcsolat/' %}aria-current="page"{% endif %}>Kapcsolat</a>
+</nav></div></header>
+<main id="main">{% block content %}{% endblock %}</main>
+<footer><div class="wrap footer-grid"><div><a class="footer-brand" href="{% url 'home' %}">Bánki Donát</a><p>Intézményegység · Ajka<br>Oktatás, fejlődés és közösség.</p><p>8400 Ajka, Bródy Imre utca 2.<br><a href="tel:+3688508200">+36 88 508 200</a><br><a href="mailto:titkar@ajkaiszik.hu">titkar@ajkaiszik.hu</a></p></div><div><h2>Navigáció</h2><a href="{% url 'home' %}">Főoldal</a><a href="{% url 'about' %}">Iskolánkról</a><a href="{% url 'admissions' %}">Képzéseink</a><a href="{% url 'students' %}">Diákok</a><a href="{% url 'contact' %}">Kapcsolat</a><a href="{% url 'page' 'tortenet' %}">Történetünk</a><a href="{% url 'page' 'epulet' %}">Az iskola épülete</a><a href="{% url 'gallery' %}">Képgaléria</a><a href="{% url 'teachers' %}">Oktatók és tantárgyak</a></div><div><h2>Hasznos oldalak</h2><a href="{% url 'timetable' %}">Órarendek</a><a href="{% url 'book' %}">Jubileumi könyv</a><a href="{% url 'documents' %}">Dokumentumok</a><a href="{% url 'page' 'akadalymentesseg' %}">Akadálymentesség</a><a href="{% url 'page' 'adatvedelem' %}">Adatvédelem</a><a href="{% url 'page' 'impresszum' %}">Impresszum</a></div></div><div class="wrap footer-bottom">© {% now 'Y' %} Bánki Donát Intézményegység. Minden jog fenntartva.</div></footer>
+<dialog id="image-viewer" aria-label="Nagyítható képnézegető"><div class="viewer-toolbar"><span id="image-caption"></span><div class="button-row"><button type="button" data-zoom="out" aria-label="Kicsinyítés">−</button><button type="button" data-zoom="reset">Alaphelyzet</button><button type="button" data-zoom="in" aria-label="Nagyítás">+</button><button type="button" data-close aria-label="Képnézegető bezárása">Bezárás ×</button></div></div><div class="image-stage"><img id="viewer-image" alt=""></div><p class="viewer-help">Nagyítás: + / − vagy egérgörgő. Mozgatás: húzd a képet. Bezárás: Esc.</p></dialog>
+</body></html>

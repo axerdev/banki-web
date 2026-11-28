@@ -1,495 +1,234 @@
-import io
-import json
+"""A jogosultságok, publikálás és fájlkiszolgálás regressziós tesztjei."""
 import tempfile
-from datetime import timedelta
 from pathlib import Path
-from unittest.mock import patch
+from io import BytesIO,StringIO
+from datetime import timedelta,time,date
 from PIL import Image
-from django.conf import settings
+from django.test import TestCase,Client,override_settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
+from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command, CommandError
-from django.test import TestCase, Client, override_settings
+from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
-from django_otp.oath import totp
-from django_otp.plugins.otp_totp.models import TOTPDevice
-from .models import Post, Album, AlbumImage, Teacher, Program, Document, SiteSettings
-from .security import clean_html, validate_image, validate_pdf
-from .forms import MultipleImageField, RichTextWidget
+from .models import Post,Tableau,Teacher,GalleryImage,Book,SchoolYear,SchoolClass,Lesson,Achievement,Page
+from .validators import validate_image,validate_pdf,clean_html
+from .forms import GalleryUploadForm,form_for
+from django.core.exceptions import ValidationError
 
+def photo(name='photo.jpg'):
+    b=BytesIO();Image.new('RGB',(80,60),'navy').save(b,'JPEG')
+    return SimpleUploadedFile(name,b.getvalue(),content_type='image/jpeg')
 
-def image_file(name="photo.png"):
-    stream = io.BytesIO()
-    Image.new("RGB", (32, 24), "#f0cf4d").save(stream, "PNG")
-    return SimpleUploadedFile(name, stream.getvalue(), content_type="image/png")
+class SchoolTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin=get_user_model().objects.create_superuser('owner','owner@example.test','Test-password-99281')
+        cls.editor=get_user_model().objects.create_user('editor','editor@example.test','Test-password-99281',is_staff=True)
+        cls.year=SchoolYear.objects.create(name='2026/2027')
+        cls.teacher=Teacher.objects.create(name='Teszt Oktató',subjects='Matematika')
+        cls.school_class=SchoolClass.objects.create(name='12.A',year=cls.year,teacher=cls.teacher,published=True)
 
-
-@override_settings(
-    SECURE_SSL_REDIRECT=False,
-    STORAGES={
-        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-        },
-    },
-)
-class PublicTests(TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.media_override = override_settings(MEDIA_ROOT=self.tmp.name)
-        self.media_override.enable()
-        self.addCleanup(self.tmp.cleanup)
-        self.addCleanup(self.media_override.disable)
-        self.live = Post.objects.create(
-            title="Nyílt nap",
-            slug="nyilt-nap",
-            excerpt="Minden kérdés számít",
-            body="<p>Nyitott iskola</p>",
-            status="published",
-            category="felveteli",
-        )
-        self.draft = Post.objects.create(
-            title="Titkos piszkozat",
-            slug="piszkozat",
-            excerpt="Nem nyilvános",
-            body="<p>Vázlat</p>",
-        )
-        Post.objects.create(
-            title="Jövőbeli hír",
-            slug="kesobb",
-            excerpt="Később",
-            body="<p>Később</p>",
-            status="published",
-            published_at=timezone.now() + timedelta(days=2),
-        )
+        self.temp=tempfile.TemporaryDirectory()
+        self.settings_override=override_settings(MEDIA_ROOT=Path(self.temp.name)/'uploads',DATA_DIR=Path(self.temp.name))
+        self.settings_override.enable()
 
-    def test_all_public_pages_render(self):
-        for name in [
-            "home",
-            "news",
-            "current",
-            "alumni",
-            "admissions",
-            "robots",
-            "sitemap",
-        ]:
-            with self.subTest(name=name):
-                self.assertEqual(self.client.get(reverse(name)).status_code, 200)
+    def tearDown(self):
+        self.settings_override.disable();self.temp.cleanup()
 
-    def test_only_published_past_posts_are_public(self):
-        response = self.client.get(reverse("news"))
-        self.assertContains(response, "Nyílt nap")
-        self.assertNotContains(response, "Titkos piszkozat")
-        self.assertNotContains(response, "Jövőbeli hír")
-        self.assertEqual(self.client.get("/hirek/piszkozat/").status_code, 404)
-        self.assertEqual(self.client.get("/hirek/kesobb/").status_code, 404)
-        self.assertNotContains(self.client.get("/sitemap.xml"), "piszkozat")
+    def test_all_public_pages_render_without_admin_url(self):
+        call_command('seed_content',stdout=StringIO())
+        urls=['/','/hirek/','/oregdiakok/','/jubileumi-konyv/','/diakok/','/orarendek/','/tanarok/',
+              '/eredmenyek/','/sporteredmenyek/','/felvetelizok/','/galeria/','/iskolank/tortenet/','/iskolank/adatvedelem/',
+              f'/osztaly/{self.school_class.pk}/']
+        for url in urls:
+            with self.subTest(url=url):
+                result=self.client.get(url)
+                self.assertEqual(result.status_code,200)
+                self.assertNotContains(result,'intezmeny-kezeles')
 
-    def test_search_category_and_invalid_page(self):
-        self.assertContains(
-            self.client.get(
-                "/hirek/", {"q": "kérdés", "kategoria": "felveteli", "oldal": "999"}
-            ),
-            "Nyílt nap",
-        )
-        self.assertNotContains(
-            self.client.get("/hirek/", {"kategoria": "eredmenyek"}), "Nyílt nap"
-        )
-        self.assertContains(
-            self.client.get("/hirek/", {"q": "nemletezik"}), "Nincs ilyen találat"
-        )
+    def test_private_files_and_drafts_are_hidden(self):
+        tableau=Tableau.objects.create(class_name='12.B',year=2025,image=photo(),published=False)
+        post=Post.objects.create(title='Titkos cím',body='<p>Piszkozat</p>',cover=photo(),published=False)
+        self.assertEqual(self.client.get(reverse('post',args=[post.pk])).status_code,404)
+        for kind,pk in [('tablo',tableau.pk),('hir',post.pk)]:
+            self.assertEqual(self.client.get(reverse('media',args=[kind,pk])).status_code,404)
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(reverse('media',args=['tablo',tableau.pk])).status_code,404)
+        self.client.force_login(self.admin)
+        result=self.client.get(reverse('media',args=['tablo',tableau.pk]));self.assertEqual(result.status_code,200);result.close()
 
-    def test_teacher_search(self):
-        Teacher.objects.create(name="Tesztnév", subjects="matematika")
-        self.assertContains(
-            self.client.get("/aktualis/", {"tanar": "matematika"}), "Tesztnév"
-        )
-        self.assertNotContains(
-            self.client.get("/aktualis/", {"tanar": "fizika"}), "Tesztnév"
-        )
+    def test_future_post_not_public(self):
+        post=Post.objects.create(title='Jövőbeli',body='Szöveg',published=True,date=timezone.now()+timedelta(days=1))
+        self.assertEqual(self.client.get(reverse('post',args=[post.pk])).status_code,404)
+        self.assertNotContains(self.client.get('/hirek/'),'Jövőbeli')
 
-    def test_hidden_admin_not_in_public_markup(self):
-        for name in [
-            "home",
-            "news",
-            "current",
-            "alumni",
-            "admissions",
-            "robots",
-            "sitemap",
-        ]:
-            self.assertNotContains(self.client.get(reverse(name)), settings.ADMIN_PATH)
-        self.assertEqual(self.client.get("/admin/").status_code, 404)
+    def test_image_serving_and_revocation(self):
+        tableau=Tableau.objects.create(class_name='12.B',year=2025,image=photo(),published=True)
+        url=reverse('media',args=['tablo',tableau.pk])
+        result=self.client.get(url+'?size=thumb')
+        self.assertEqual(result['Content-Type'],'image/jpeg');self.assertIn('no-store',result['Cache-Control'])
+        data=b''.join(result.streaming_content);result.close();self.assertTrue(data.startswith(b'\xff\xd8'))
+        tableau.published=False;tableau.save()
+        self.assertEqual(self.client.get(url).status_code,404)
+        for url in ['/uploads/','/data/school.sqlite3','/.env','/static/','/admin/','/uploads/../../config/settings.py']:
+            self.assertEqual(self.client.get(url).status_code,404)
 
-    def test_unpublished_albums_programs_documents_are_private(self):
-        album = Album.objects.create(
-            title="Album", slug="album", kind="tablo", year=2025
-        )
-        program = Program.objects.create(
-            title="Program", slug="program", code="0001", intro="x", body="x"
-        )
-        doc = Document.objects.create(
-            title="Dokumentum",
-            kind="school",
-            file=SimpleUploadedFile("doc.pdf", b"%PDF-1.4\n%%EOF"),
-        )
-        for url in [
-            album.get_absolute_url(),
-            program.get_absolute_url(),
-            reverse("document", args=[doc.pk]),
-        ]:
-            self.assertEqual(self.client.get(url).status_code, 404)
+    def test_upload_validation(self):
+        for value in [SimpleUploadedFile('x.jpg',b'<script>alert(1)</script>'),photo('x.svg'),photo('x.png')]:
+            with self.assertRaises(ValidationError):validate_image(value)
+        validate_image(photo())
+        with self.assertRaises(ValidationError):validate_pdf(SimpleUploadedFile('x.pdf',b'not pdf'))
+        with self.assertRaises(ValidationError):validate_pdf(SimpleUploadedFile('x.html',b'%PDF-1.4'))
 
-    def test_document_download(self):
-        doc = Document.objects.create(
-            title="Órarend",
-            kind="timetable",
-            published=True,
-            file=SimpleUploadedFile("test.pdf", b"%PDF-1.4\n%%EOF"),
-        )
-        response = self.client.get(reverse("document", args=[doc.pk]))
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Content-Type"], "application/pdf")
-        self.assertIn("attachment;", response["Content-Disposition"])
-        response.close()
-        reader = self.client.get(reverse("document_reader", args=[doc.pk]))
-        self.assertContains(reader, "PDF-olvasó")
-        inline = self.client.get(reverse("document", args=[doc.pk]) + "?nezet=olvasas")
-        self.assertIn("inline;", inline["Content-Disposition"])
-        self.assertEqual(inline["X-Frame-Options"], "SAMEORIGIN")
-        self.assertIn("frame-ancestors 'self'", inline["Content-Security-Policy"])
-        inline.close()
-        doc.published = False
-        doc.save()
-        self.assertEqual(
-            self.client.get(reverse("document_reader", args=[doc.pk])).status_code, 404
-        )
+    def test_html_sanitization(self):
+        unsafe='<p onclick="x()">Szia <strong>világ</strong></p><script>alert(1)</script><a href="javascript:alert(1)">link</a><img src=x onerror=x()>'
+        obj=Post.objects.create(title='XSS',body=unsafe,published=True)
+        for text in ['<script','onclick','javascript:','<img']:self.assertNotIn(text,obj.body)
+        self.assertIn('<strong>világ</strong>',obj.body)
 
-    def test_year_filter(self):
-        Album.objects.create(
-            title="Régebbi tabló", slug="regi", year=2020, kind="tablo", published=True
-        )
-        Album.objects.create(
-            title="Újabb tabló", slug="uj", year=2025, kind="tablo", published=True
-        )
-        response = self.client.get("/oregdiakok/", {"ev": "2025"})
-        self.assertContains(response, "Újabb tabló")
-        self.assertNotContains(response, "Régebbi tabló")
+    def test_authentication_and_throttle(self):
+        url=reverse('cms-login')
+        for _ in range(5):self.assertEqual(self.client.post(url,{'username':'nobody','password':'wrong'}).status_code,200)
+        self.assertEqual(self.client.post(url,{'username':'nobody','password':'wrong'}).status_code,429)
+        self.assertEqual(self.client.post(url,{'username':'owner','password':'Test-password-99281'}).status_code,429)
+        result=Client(REMOTE_ADDR='192.0.2.2').post(url,{'username':'OWNER@example.test','password':'Test-password-99281'})
+        self.assertEqual(result.status_code,302)
+        self.assertIn('no-store',result['Cache-Control'])
 
-    def test_security_headers(self):
-        response = self.client.get("/")
-        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(response["X-Frame-Options"], "DENY")
-        self.assertIn("script-src 'self'", response["Content-Security-Policy"])
+    def test_staff_permissions_and_csrf(self):
+        self.assertEqual(self.client.get(reverse('cms-dashboard')).status_code,302)
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(reverse('cms-add',args=['hirek'])).status_code,403)
+        permission=Permission.objects.get(codename='add_post')
+        self.editor.user_permissions.add(permission)
+        self.assertEqual(self.client.get(reverse('cms-add',args=['hirek'])).status_code,200)
+        strict=Client(enforce_csrf_checks=True);strict.force_login(self.admin)
+        self.assertEqual(strict.post(reverse('cms-teacher-add'),{'name':'CSRF','subjects':'X'}).status_code,403)
 
-    def test_public_post_rejects_writes(self):
-        self.assertEqual(self.client.post("/hirek/").status_code, 405)
+    def test_cms_create_draft_publish_delete_and_audit(self):
+        self.client.force_login(self.admin)
+        fields={'title':'Teszt hír','category':'news','body':'<p>Szöveg</p>','date':'2026-01-01T09:00','action':'draft'}
+        response=self.client.post(reverse('cms-add',args=['hirek']),fields)
+        self.assertEqual(response.status_code,302)
+        post=Post.objects.get(title='Teszt hír');self.assertFalse(post.published)
+        fields['action']='publish'
+        self.assertEqual(self.client.post(reverse('cms-edit',args=['hirek',post.pk]),fields).status_code,302)
+        post.refresh_from_db();self.assertTrue(post.published)
+        url=reverse('cms-delete',args=['hirek',post.pk]);self.client.get(url)
+        self.assertTrue(Post.objects.filter(pk=post.pk).exists())
+        self.assertEqual(self.client.post(url).status_code,302)
+        self.assertFalse(Post.objects.filter(pk=post.pk).exists())
+        from django.contrib.admin.models import LogEntry
+        self.assertEqual(LogEntry.objects.filter(user=self.admin).count(),3)
 
-    def test_seed_is_idempotent(self):
-        call_command("seed_demo", stdout=io.StringIO())
-        count = Post.objects.count()
-        SiteSettings.objects.filter(pk=1).update(hero_title="Saját főcím")
-        call_command("seed_demo", stdout=io.StringIO())
-        self.assertEqual(Post.objects.count(), count)
-        self.assertEqual(SiteSettings.objects.get(pk=1).hero_title, "Saját főcím")
+    def test_all_cms_pages_render(self):
+        self.client.force_login(self.admin)
+        from .registry import CONTENT
+        for key in CONTENT:
+            for name in ['cms-list','cms-add']:
+                with self.subTest(key=key,name=name):self.assertEqual(self.client.get(reverse(name,args=[key])).status_code,200)
+        self.assertEqual(self.client.get(reverse('cms-gallery-upload')).status_code,200)
+        self.assertEqual(self.client.get(reverse('cms-dashboard')).status_code,200)
 
+    def test_gallery_multiple_upload_and_inline_teacher(self):
+        self.client.force_login(self.admin)
+        result=self.client.post(reverse('cms-gallery-upload'),{'album':'rooms','description':'Próba','published':'on','images':[photo('one.jpg'),photo('two.jpg')]})
+        self.assertEqual(result.status_code,302);self.assertEqual(GalleryImage.objects.count(),2)
+        self.assertEqual(self.client.post(reverse('cms-teacher-add'),{'name':'Új Tanár','subjects':'Fizika','published':'on'}).status_code,302)
+        teacher=Teacher.objects.get(name='Új Tanár')
+        self.client.post(reverse('cms-teacher-save',args=[teacher.pk]),{'name':'Új Tanár','subjects':'Kémia'})
+        teacher.refresh_from_db();self.assertEqual(teacher.subjects,'Kémia');self.assertFalse(teacher.published)
 
-class SanitizationTests(TestCase):
-    def test_html_removes_active_content(self):
-        result = clean_html(
-            '<script>alert(1)</script><p onclick="x">Szöveg</p><a href="javascript:alert(1)">link</a><iframe src="https://example.com"></iframe>'
-        )
-        for unsafe in ["<script", "onclick", "javascript:", "<iframe"]:
-            self.assertNotIn(unsafe, result)
-        self.assertIn("Szöveg", result)
+    def test_filtering(self):
+        Tableau.objects.create(class_name='12.B',year=2025,image=photo(),published=True)
+        Tableau.objects.create(class_name='12.A',year=2026,image=photo(),published=True)
+        response=self.client.get('/oregdiakok/?year=2025&q=12.B')
+        self.assertContains(response,'12.B ballagási tablója');self.assertNotContains(response,'12.A ballagási tablója')
+        Lesson.objects.create(school_class=self.school_class,day=1,period=1,starts=time(8),ends=time(8,45),subject='Matematika')
+        self.assertContains(self.client.get('/orarendek/?day=1'),'Matematika')
+        self.assertNotContains(self.client.get('/orarendek/?day=2'),'Matematika')
+        Achievement.objects.create(student='Teszt Tanuló',school_class=self.school_class,kind='sport',sport='Úszás',event='Iskolakupa',result='1.',date=date(2026,1,1),published=True)
+        self.assertContains(self.client.get('/sporteredmenyek/?sport=Úszás'),'Teszt Tanuló')
+        self.assertNotContains(self.client.get('/sporteredmenyek/?sport=Futás'),'Teszt Tanuló')
 
-    def test_model_save_sanitizes_html(self):
-        post = Post.objects.create(
-            title="Teszt",
-            slug="teszt",
-            excerpt="Teszt",
-            body='<p onmouseover="x">Jó</p><img src=x onerror=alert(1)>',
-        )
-        post.refresh_from_db()
-        self.assertEqual(post.body, "<p>Jó</p>")
+    def test_wordpress_import_idempotent_and_safe(self):
+        xml='''<?xml version="1.0"?><rss xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><title>Régi hír</title><link>https://bankis.hu/regi/</link><guid>old-123</guid><wp:post_type>post</wp:post_type><wp:status>publish</wp:status><wp:post_date_gmt>2020-01-01 09:00:00</wp:post_date_gmt><content:encoded><![CDATA[<p>Régi szöveg</p><script>x()</script>]]></content:encoded></item></channel></rss>'''
+        file=Path(self.temp.name)/'export.xml';file.write_text(xml,encoding='utf-8')
+        call_command('import_wordpress',str(file),stdout=StringIO());call_command('import_wordpress',str(file),stdout=StringIO())
+        self.assertEqual(Post.objects.count(),1);post=Post.objects.first()
+        self.assertFalse(post.published);self.assertNotIn('<script',post.body);self.assertEqual(post.date.year,2020)
 
-    def test_editor_widget_sanitizes_failed_form_value(self):
-        context = RichTextWidget().get_context(
-            "body", "<img src=x onerror=alert(1)><p>hello</p>", {}
-        )
-        self.assertNotIn("onerror", context["widget"]["value"])
+    def test_backup(self):
+        import sqlite3
+        from contextlib import closing
+        database=Path(self.temp.name)/'source.sqlite3'
+        with closing(sqlite3.connect(database)) as db:
+            db.execute('CREATE TABLE proof (value TEXT)')
+            db.execute("INSERT INTO proof VALUES ('saved')")
+            db.commit()
+        with override_settings(DATABASES={'default':{'ENGINE':'django.db.backends.sqlite3','NAME':database}}):
+            call_command('backup_school',output=self.temp.name,stdout=StringIO())
+        import zipfile
+        target=next(Path(self.temp.name).glob('banki-mentes-*.zip'))
+        with zipfile.ZipFile(target) as archive:
+            self.assertIn('school.sqlite3',archive.namelist())
+            restored=Path(self.temp.name)/'restored.sqlite3'
+            restored.write_bytes(archive.read('school.sqlite3'))
+        with closing(sqlite3.connect(restored)) as db:
+            self.assertEqual(db.execute('SELECT value FROM proof').fetchone()[0],'saved')
+        self.assertFalse(list(Path(self.temp.name).glob('.database-*')))
 
-    def test_fake_image_and_svg_rejected(self):
-        for content in [b"not an image", b'<svg onload="alert(1)"></svg>']:
-            with self.assertRaises(ValidationError):
-                validate_image(SimpleUploadedFile("bad.png", content))
+    def test_pdf_attachment_and_book_page(self):
+        from .management.commands.seed_demo import sample_pdf
+        book=Book.objects.create(name='Próba',pdf=SimpleUploadedFile('book.pdf',sample_pdf()),published=True)
+        response=self.client.get(reverse('media',args=['konyv',book.pk]))
+        self.assertIn('attachment',response['Content-Disposition']);response.close()
+        self.assertContains(self.client.get('/jubileumi-konyv/'),'book-canvas')
 
-    def test_oversized_upload_rejected(self):
-        with self.assertRaises(ValidationError):
-            validate_image(SimpleUploadedFile("big.jpg", b"x" * (12 * 1024 * 1024 + 1)))
+    def test_readonly_get_logout_and_delete(self):
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('cms-logout')).status_code,405)
+        self.assertEqual(self.client.get(reverse('cms-teacher-add')).status_code,405)
 
-    def test_real_image_reencoded(self):
-        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
-            album = Album.objects.create(title="A", slug="a", year=2026, kind="class")
-            photo = AlbumImage.objects.create(
-                album=album, image=image_file("unsafe.php.png"), caption="Kép"
-            )
-            self.assertTrue(photo.image.name.endswith(".webp"))
-            self.assertNotIn("unsafe", photo.image.name)
-            with Image.open(photo.image.path) as image:
-                self.assertEqual(image.format, "WEBP")
+    def test_post_gallery_visibility_follows_publication(self):
+        image=GalleryImage.objects.create(name='Private photo',image=photo(),published=False)
+        post=Post.objects.create(title='Gallery article',body='Report',gallery_cover=image,published=False)
+        post.gallery.add(image)
+        url=reverse('media',args=['galeria',image.pk])
+        self.assertEqual(self.client.get(url).status_code,404)
+        post.published=True;post.save()
+        response=self.client.get(url);self.assertEqual(response.status_code,200);response.close()
+        self.assertContains(self.client.get(reverse('post',args=[post.pk])),'Private photo')
+        self.assertNotContains(self.client.get('/galeria/'),'Private photo')
+        post.published=False;post.save()
+        self.assertEqual(self.client.get(url).status_code,404)
 
-    def test_multiple_uploads_validate_each_file(self):
-        with self.assertRaises(ValidationError):
-            MultipleImageField(required=False).clean(
-                [image_file(), SimpleUploadedFile("bad.png", b"bad")]
-            )
-        self.assertEqual(
-            len(MultipleImageField().clean([image_file(), image_file()])), 2
-        )
+    def test_pdf_parser_rejects_header_only_and_encrypted(self):
+        from pypdf import PdfWriter
+        with self.assertRaises(ValidationError):validate_pdf(SimpleUploadedFile('bad.pdf',b'%PDF-1.7 fake'))
+        writer=PdfWriter();writer.add_blank_page(width=100,height=100);writer.encrypt('private')
+        data=BytesIO();writer.write(data)
+        with self.assertRaises(ValidationError):validate_pdf(SimpleUploadedFile('locked.pdf',data.getvalue()))
 
-    def test_pdf_validation(self):
-        with self.assertRaises(ValidationError):
-            validate_pdf(SimpleUploadedFile("bad.pdf", b"html"))
-        with self.assertRaises(ValidationError):
-            validate_pdf(SimpleUploadedFile("bad.html", b"%PDF-1.4"))
+    def test_served_pdf_excludes_active_document_actions(self):
+        from pypdf import PdfWriter,PdfReader
+        writer=PdfWriter();writer.add_blank_page(width=100,height=100);writer.add_js('app.alert(1)')
+        data=BytesIO();writer.write(data)
+        book=Book.objects.create(name='Test',pdf=SimpleUploadedFile('book.pdf',data.getvalue()),published=True)
+        response=self.client.get(reverse('media',args=['konyv',book.pk]))
+        payload=b''.join(response.streaming_content);response.close()
+        reader=PdfReader(BytesIO(payload))
+        self.assertNotIn('/OpenAction',reader.trailer['/Root'])
+        self.assertNotIn('/Names',reader.trailer['/Root'])
 
-
-@override_settings(
-    SECURE_SSL_REDIRECT=False,
-    STORAGES={
-        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-        },
-    },
-)
-class AuthenticationTests(TestCase):
-    def setUp(self):
-        self.password = "Unique-test-password-8!"
-        self.user = get_user_model().objects.create_superuser(
-            "editor", "editor@example.com", self.password
-        )
-        self.device = TOTPDevice.objects.create(
-            user=self.user, name="Test", confirmed=True
-        )
-        self.login_url = "/" + settings.ADMIN_PATH + "login/"
-
-    def credentials(self, token=""):
-        return {
-            "username": "editor",
-            "password": self.password,
-            "otp_token": token,
-            "otp_device": self.device.persistent_id,
-        }
-
-    def test_password_alone_cannot_enter(self):
-        response = self.client.post(self.login_url, self.credentials())
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn("_auth_user_id", self.client.session)
-        self.client.force_login(self.user)
-        self.assertEqual(self.client.get("/" + settings.ADMIN_PATH).status_code, 302)
-
-    def test_correct_otp_login_and_replay_rejection(self):
-        code = str(totp(self.device.bin_key)).zfill(6)
-        response = self.client.post(self.login_url, self.credentials(code))
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.client.get("/" + settings.ADMIN_PATH).status_code, 200)
-        self.assertIn("otp_device_id", self.client.session)
-        response = Client().post(self.login_url, self.credentials(code))
-        self.assertEqual(response.status_code, 200)
-
-    def test_csrf_required(self):
-        response = Client(enforce_csrf_checks=True).post(
-            self.login_url, self.credentials()
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_wrong_password_locks_out(self):
-        for _ in range(5):
-            response = self.client.post(
-                self.login_url, {"username": "editor", "password": "incorrect"}
-            )
-        self.assertEqual(response.status_code, 429)
-        self.assertEqual(
-            self.client.post(
-                self.login_url, self.credentials(str(totp(self.device.bin_key)))
-            ).status_code,
-            429,
-        )
-
-    def test_no_index_or_cache_on_admin(self):
-        response = self.client.get(self.login_url)
-        self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow, noarchive")
-        self.assertIn("no-store", response["Cache-Control"])
-
-    def test_enrollment_confirms_code(self):
-        user = get_user_model().objects.create_user("new-editor", is_staff=True)
-        with patch(
-            "school.management.commands.enroll_totp.getpass", return_value="bad"
-        ):
-            with self.assertRaises(CommandError):
-                call_command("enroll_totp", user.username, stdout=io.StringIO())
-        self.assertFalse(TOTPDevice.objects.filter(user=user).exists())
-
-    def verified_client(self):
-        self.client.force_login(self.user)
-        session = self.client.session
-        session["otp_device_id"] = self.device.persistent_id
-        session.save()
-        return self.client
-
-    def test_all_content_admin_forms_render(self):
-        client = self.verified_client()
-        for model in [
-            "sitesettings",
-            "post",
-            "album",
-            "teacher",
-            "program",
-            "document",
-            "event",
-            "infopage",
-        ]:
-            with self.subTest(model=model):
-                response = client.get(reverse(f"admin:school_{model}_add"))
-                self.assertEqual(response.status_code, 200)
-                self.assertContains(response, "csrfmiddlewaretoken")
-
-    def test_admin_multi_image_upload_saves_sanitized_post(self):
-        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
-            response = self.verified_client().post(
-                reverse("admin:school_post_add"),
-                {
-                    "title": "Admin feltöltés",
-                    "slug": "admin-feltoltes",
-                    "excerpt": "Galéria teszt",
-                    "body": "<p>Szöveg</p><script>bad()</script>",
-                    "category": "iskolai-elet",
-                    "status": "draft",
-                    "published_at_0": "2026-11-04",
-                    "published_at_1": "12:00:00",
-                    "gallery_uploads": [
-                        image_file("elso.png"),
-                        image_file("masodik.png"),
-                    ],
-                    "images-TOTAL_FORMS": "0",
-                    "images-INITIAL_FORMS": "0",
-                    "images-MIN_NUM_FORMS": "0",
-                    "images-MAX_NUM_FORMS": "1000",
-                    "_save": "Mentés",
-                },
-            )
-            self.assertEqual(
-                response.status_code,
-                302,
-                response.context and str(response.context.get("adminform")),
-            )
-            post = Post.objects.get(slug="admin-feltoltes")
-            self.assertEqual(post.images.count(), 2)
-            self.assertEqual(post.body, "<p>Szöveg</p>")
-            self.assertTrue(
-                all(img.image.name.endswith(".webp") for img in post.images.all())
-            )
-
-    def test_editor_permission_cannot_change_users(self):
-        from django.contrib.auth.models import Permission
-
-        self.user.is_superuser = False
-        self.user.save()
-        self.user.user_permissions.add(Permission.objects.get(codename="add_post"))
-        client = self.verified_client()
-        self.assertEqual(client.get(reverse("admin:school_post_add")).status_code, 200)
-        self.assertEqual(
-            client.get(reverse("admin:auth_user_changelist")).status_code, 403
-        )
-
-    def test_enrollment_success_and_reset_invalidates_old_device(self):
-        def next_code(prompt):
-            # Fixált ismert tesztkulcs; valódi fióknál a telefonból kerül be a kód.
-            return str(totp(bytes.fromhex("12" * 20))).zfill(6)
-
-        with patch(
-            "school.management.commands.enroll_totp.TOTPDevice", wraps=TOTPDevice
-        ) as factory:
-            factory.side_effect = lambda **kwargs: TOTPDevice(key="12" * 20, **kwargs)
-            factory.objects = TOTPDevice.objects
-            with patch(
-                "school.management.commands.enroll_totp.getpass", side_effect=next_code
-            ):
-                call_command(
-                    "enroll_totp", self.user.username, reset=True, stdout=io.StringIO()
-                )
-        self.assertFalse(TOTPDevice.objects.filter(pk=self.device.pk).exists())
-        self.assertEqual(TOTPDevice.objects.filter(user=self.user).count(), 1)
-
-
-class ProxyTests(TestCase):
-    def test_only_trusted_proxy_uses_last_forwarded_ip(self):
-        from django.test import RequestFactory
-        from .security import client_ip
-
-        request = RequestFactory().get(
-            "/", HTTP_X_FORWARDED_FOR="1.2.3.4, 5.6.7.8", REMOTE_ADDR="127.0.0.1"
-        )
-        with override_settings(SECURE_PROXY_SSL_HEADER=None):
-            self.assertEqual(client_ip(request), "127.0.0.1")
-        with override_settings(
-            SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https")
-        ):
-            self.assertEqual(client_ip(request), "5.6.7.8")
-
-
-class BackupTests(TestCase):
-    def test_backup_rejects_public_destination(self):
-        with tempfile.TemporaryDirectory() as tmp, override_settings(
-            MEDIA_ROOT=Path(tmp)
-        ):
-            with self.assertRaises(CommandError):
-                call_command(
-                    "backup_site",
-                    str(Path(tmp) / "secrets.tar.gz"),
-                    stdout=io.StringIO(),
-                )
-
-
-class ImportTests(TestCase):
-    def run_import(self, rows, **kwargs):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "posts.json"
-            path.write_text(json.dumps(rows), encoding="utf-8")
-            call_command("import_posts", str(path), stdout=io.StringIO(), **kwargs)
-
-    def test_import_default_draft_sanitization_deduplication(self):
-        rows = [
-            {
-                "title": "Régi hír",
-                "body": "<p>Hír</p><script>bad()</script>",
-                "published_at": "2025-01-01T12:00:00Z",
-            }
-        ]
-        self.run_import(rows)
-        self.run_import(rows)
-        self.assertEqual(Post.objects.count(), 1)
-        self.assertEqual(Post.objects.first().status, "draft")
-        self.assertNotIn("script", Post.objects.first().body)
-
-    def test_dry_run_writes_nothing(self):
-        self.run_import([{"title": "Hír", "body": "<p>Hír</p>"}], dry_run=True)
-        self.assertFalse(Post.objects.exists())
-
-    def test_error_rolls_back_whole_import(self):
-        with self.assertRaises(CommandError):
-            self.run_import([{"title": "Jó hír", "body": "<p>Hír</p>"}, {"title": ""}])
-        self.assertFalse(Post.objects.exists())
-
-    def test_wordpress_import_preserves_date(self):
-        xml = """<rss xmlns:wp="http://wordpress.org/export/1.2/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><title>Régi bejegyzés</title><wp:post_type>post</wp:post_type><wp:status>publish</wp:status><wp:post_name>regi-bejegyzes</wp:post_name><wp:post_date_gmt>2024-02-03 10:00:00</wp:post_date_gmt><content:encoded><![CDATA[<p>Eredeti szöveg</p>]]></content:encoded></item></channel></rss>"""
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "export.xml"
-            path.write_text(xml, encoding="utf-8")
-            call_command("import_posts", str(path), stdout=io.StringIO())
-        self.assertEqual(Post.objects.get().published_at.year, 2024)
-        self.assertEqual(Post.objects.get().body, "<p>Eredeti szöveg</p>")
+    def test_documents_require_publication(self):
+        from .models import Document
+        from .management.commands.seed_demo import sample_pdf
+        item=Document.objects.create(name='Policy',pdf=SimpleUploadedFile('policy.pdf',sample_pdf()),published=False)
+        url=reverse('media',args=['dokumentum',item.pk])
+        self.assertEqual(self.client.get(url).status_code,404)
+        item.published=True;item.save()
+        self.assertContains(self.client.get('/dokumentumok/'),'Policy')
+        response=self.client.get(url);self.assertEqual(response.status_code,200);response.close()

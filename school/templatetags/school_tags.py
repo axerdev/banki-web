@@ -1,6 +1,6 @@
 from django import template
 from django.utils.safestring import mark_safe
-from school.security import clean_html
+from school.validators import clean_html
 
 register = template.Library()
 

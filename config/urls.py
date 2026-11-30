@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import path
 from school import views, cms, timetables
+from school import server_status
 
 prefix = settings.ADMIN_PATH + '/'
 urlpatterns = [
@@ -21,6 +22,8 @@ urlpatterns = [
     path(prefix+'orarend-statisztika/',timetables.statistics,name='cms-timetable-stats'),
     path(prefix+'orarend-csv-minta/',timetables.csv_template,name='cms-timetable-csv'),
     path(prefix,cms.dashboard,name='cms-dashboard'),
+    path(prefix+'status/',server_status.status,name='cms-status'),
+    path(prefix+'status/action/',server_status.action,name='cms-status-action'),
     path(prefix+'belepes/',cms.StaffLogin.as_view(),name='cms-login'),
     path(prefix+'kilepes/',cms.logout_view,name='cms-logout'),
     path(prefix+'kepek-feltoltese/',cms.gallery_upload,name='cms-gallery-upload'),

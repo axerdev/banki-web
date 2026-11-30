@@ -227,3 +227,16 @@ class TimetableEntry(models.Model):
             raise ValidationError('A tanóra legfeljebb a 20. óráig tarthat.')
     def __str__(self):
         return f'{self.timetable.school_class} – {self.get_day_display()} {self.period}. – {self.subject}'
+
+
+class ServerOperation(models.Model):
+    """Egyetlen vezérlési sor (pk=1); a feltételes UPDATE kizárja a dupla indítást."""
+    operation = models.CharField(max_length=10, blank=True, choices=[('restart', 'Újraindítás'), ('update', 'Frissítés')])
+    state = models.CharField(max_length=10, default='idle', choices=[
+        ('idle', 'Nincs művelet'), ('queued', 'Várakozik'), ('running', 'Folyamatban'),
+        ('succeeded', 'Sikeres'), ('failed', 'Sikertelen')])
+    requested_by = models.CharField(max_length=150, blank=True)
+    requested_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    heartbeat = models.DateTimeField(null=True, blank=True)
+    result = models.TextField(blank=True)

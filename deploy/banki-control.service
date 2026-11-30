@@ -1,0 +1,17 @@
+[Unit]
+Description=Banki server control worker
+After=network.target
+
+[Service]
+User=banki-deploy
+Group=banki
+WorkingDirectory=/srv/banki-web
+EnvironmentFile=/etc/banki-web.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/banki-control-venv/bin/python manage.py server_worker
+Restart=on-failure
+RestartSec=5
+UMask=0007
+
+[Install]
+WantedBy=multi-user.target

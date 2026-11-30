@@ -1,0 +1,34 @@
+{% extends 'cms/base.html' %}
+{% block content %}
+<div class="cms-title"><h1>Szerver státusz</h1><p>A webalkalmazás aktuális állapota. <a href="{% url 'cms-status' %}">Állapot frissítése</a></p></div>
+<div class="notice">
+<h2>Állapot</h2>
+<dl>
+<dt>Webalkalmazás</dt><dd>Elérhető</dd>
+<dt>Adatbázis</dt><dd>{% if database_ok %}Elérhető{% else %}Hiba{% endif %}</dd>
+<dt>Rendszer / Python</dt><dd>{{ platform }} / {{ python }}</dd>
+<dt>Webfolyamat azonosítója</dt><dd>{{ pid }}</dd>
+<dt>Státuszmodul futásideje ebben a folyamatban</dt><dd>{{ uptime }}</dd>
+<dt>Szabad lemezterület az adatkönyvtárnál</dt><dd>{{ free_gb|default_if_none:'Ismeretlen' }} GB</dd>
+<dt>Telepített Git-verzió / ág</dt><dd>{{ commit }} / {{ branch }}</dd>
+<dt>Vezérlés</dt><dd>{% if enabled %}Engedélyezve{% else %}Letiltva – szerverkonfiguráció szükséges{% endif %}</dd>
+<dt>Háttérfolyamat</dt><dd>{% if online %}Elérhető{% else %}Nem elérhető{% endif %}</dd>
+</dl>
+</div>
+<div class="notice"><h2>Legutóbbi művelet</h2>
+<p>{{ job.get_operation_display }} – {{ job.get_state_display }}</p>
+{% if job.requested_at %}<p>Kérte: {{ job.requested_by }} · {{ job.requested_at }}{% if job.finished_at %} · Befejezés: {{ job.finished_at }}{% endif %}</p>{% endif %}
+<p role="status">{{ job.result }}</p>
+</div>
+<div class="notice"><h2>Szervervezérlés</h2>
+<p>Az újraindítás csak a webalkalmazást indítja újra. A frissítés a beállított Git-ágat tölti le, mentést készít, telepíti a függőségeket és az adatbázis-változásokat, majd elindítja az alkalmazást. Átmeneti kiesés várható.</p>
+<form method="post" action="{% url 'cms-status-action' %}">{% csrf_token %}
+<fieldset {% if not enabled or not online or busy %}disabled{% endif %}>
+<legend>Művelet indítása</legend>
+<p><label><input type="checkbox" name="confirm" value="yes" required> Megerősítem a műveletet és az átmeneti leállást.</label></p>
+<div class="button-row"><button class="button" name="operation" value="restart">Alkalmazás újraindítása</button>
+<button class="button secondary" name="operation" value="update">Frissítés a GitHubról</button></div>
+</fieldset></form>
+<p>Leállt webalkalmazás esetén ez a lap sem érhető el. Ilyenkor a szerveren kell beavatkozni.</p>
+</div>
+{% endblock %}

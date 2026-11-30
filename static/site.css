@@ -1016,7 +1016,7 @@ small {
 /* Intézményi arculat: mélykék, törtfehér, arany kiemelések. */
 :root { --accent:#9a401f; --highlight:#efbd51; --highlight-soft:#fff1cf; --max:1360px; }
 .header-inner { min-height:100px; gap:32px; }
-.brand-logo { display:block; width:100px; height:100px; object-fit:contain; background:#fff; }
+.brand-logo { display:block; width:100px; height:100px; object-fit:contain;}
 .header .brand { flex-shrink:0; }
 .header nav { gap:30px; }
 .header nav>a { font-weight:600; padding:14px 0; }
@@ -1024,7 +1024,7 @@ small {
 .header nav>a:hover { box-shadow:0 4px var(--highlight); color:var(--ink); }
 .button { border-radius:4px; }
 .button:not(.secondary):not(.light):not(.hero-outline) { background:var(--ink); color:white; border-color:var(--ink); box-shadow:inset 4px 0 var(--highlight); }
-.button:not(.secondary):not(.light):not(.hero-outline):hover { background:#29576b; }
+.button:not(.secondary):not(.light):not(.hero-outline):hover { background:#264b62; }
 .page-heading { padding-top:28px; padding-bottom:26px; margin-bottom:26px; border-bottom:2px solid var(--ink); position:relative; }
 .page-heading::after { content:''; position:absolute; bottom:-2px; left:0; width:100px; height:5px; background:var(--highlight); }
 .page-heading .back-link { margin-bottom:12px; }

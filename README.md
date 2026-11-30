@@ -38,3 +38,7 @@ A november 25-i **v2 ZIP-ről ez normál frissítés**: előbb készíts mentés
 A jóval korábbi `Iskola-Web-Django-Alap.zip` csomaghoz képest ez önálló 2. változat, eltérő adatmodellel. A korábbi csomag SQLite-adatbázisát ne másold bele. Ha abba már vittetek fel saját tartalmat, őrizzétek meg a teljes korábbi mappát; annak átvételéhez külön adatkonverzió kell. Új telepítéshez a ZIP teljes tartalmát külön mappába bontsd ki.
 
 Az ellenőrzések pontos köre: [VALIDATION.md](VALIDATION.md). Tartalmi források: [SOURCES.md](SOURCES.md).
+
+## Szerver státusz az adminfelületen
+
+A rendszergazdák állapotlapot, alkalmazás-újraindítást és GitHub-frissítést érhetnek el. Az Ubuntu és Windows telepítési beállítások: [SZERVER-STATUSZ.md](SZERVER-STATUSZ.md).

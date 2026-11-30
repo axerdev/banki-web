@@ -1,0 +1,7 @@
+{
+  "branch": "main",
+  "restart": ["/usr/bin/sudo", "-n", "/usr/bin/systemctl", "restart", "banki-web.service"],
+  "update": ["/srv/banki-web/.venv/bin/python", "/srv/banki-web/deploy/update_site.py", "/etc/banki-control.json"],
+  "stop": ["/usr/bin/sudo", "-n", "/usr/bin/systemctl", "stop", "banki-web.service"],
+  "start": ["/usr/bin/sudo", "-n", "/usr/bin/systemctl", "start", "banki-web.service"]
+}

@@ -1,0 +1,7 @@
+{
+  "branch": "main",
+  "restart": ["C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-NonInteractive", "-File", "C:/ProgramData/Banki/service-control.ps1", "restart"],
+  "update": ["D:/SULI/szunet-visszaszamlalo/banki-web/.venv/Scripts/python.exe", "D:/SULI/szunet-visszaszamlalo/banki-web/deploy/update_site.py", "C:/ProgramData/Banki/control.json"],
+  "stop": ["C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-NonInteractive", "-File", "C:/ProgramData/Banki/service-control.ps1", "stop"],
+  "start": ["C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe", "-NoProfile", "-NonInteractive", "-File", "C:/ProgramData/Banki/service-control.ps1", "start"]
+}

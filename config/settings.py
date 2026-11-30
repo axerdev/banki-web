@@ -89,3 +89,6 @@ CSRF_TRUSTED_ORIGINS = [v for v in os.getenv('CSRF_TRUSTED_ORIGINS', '').split('
 DATA_UPLOAD_MAX_MEMORY_SIZE = 85 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 20
+# A vezérlés külön, korlátozott jogosultságú workerben fut.
+SERVER_CONTROL_ENABLED = os.getenv('SERVER_CONTROL_ENABLED', '0') == '1'
+SERVER_CONTROL_CONFIG = os.getenv('SERVER_CONTROL_CONFIG', '')

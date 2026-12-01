@@ -1,13 +1,24 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from school.models import Page, SchoolYear, Program, Post, GalleryImage
-from pathlib import Path
+import json
+from django.db import transaction
+from school.bankis_content import load_bankis
+from school.validators import clean_html
 from django.conf import settings
 from django.core.files.base import ContentFile
 
 class Command(BaseCommand):
     help = 'Hiányzó kezdő tartalmak létrehozása; meglévő adatot nem ír felül.'
+    def add_arguments(self, parser):
+        parser.add_argument('--demo-base', action='store_true', help='A bemutató eredeti kezdőadatai.')
+
+    @transaction.atomic
     def handle(self,*args,**options):
+        content = None
+        if not options['demo_base']:
+            source = settings.BASE_DIR / 'assets' / 'school' / 'bankis.json'
+            content = json.loads(source.read_text(encoding='utf-8'))
         today=timezone.localdate(); start=today.year if today.month>=9 else today.year-1
         SchoolYear.objects.get_or_create(name=f'{start}/{start+1}')
         pages=[
@@ -18,15 +29,24 @@ class Command(BaseCommand):
             ('adatvedelem','Adatvédelmi tájékoztató','<p>Ez a fejlesztési változat még nem tartalmaz az intézmény által jóváhagyott adatkezelési tájékoztatót.</p><p>A látogatói felület nem használ analitikai vagy reklámkövető szolgáltatást. A bejelentkezéshez munkamenet- és biztonsági sütik szükségesek.</p><p>Az intézménynek az indulás előtt véglegesítenie kell az adatkezelő és az adatvédelmi kapcsolattartó adatait, az adatkezelések célját, jogalapját, megőrzési idejét, az érintetti jogokat és az igényérvényesítés módját.</p>',True),
             ('felveteli','Felvételi tudnivalók','<p>Az aktuális tanévre szóló képzési kínálat és jelentkezési határidők intézményi ellenőrzés alatt állnak.</p><p>További tájékoztatás: titkar@ajkaiszik.hu, +36 88 508 200.</p>',True)]
         for slug,title,body,published in pages:
-            Page.objects.get_or_create(slug=slug,defaults={'title':title,'body':body,'published':published})
+            new_body = content['pages'].get(slug, body) if content else body
+            page, created = Page.objects.get_or_create(slug=slug,defaults={'title':title,'body':new_body,'published':published})
+            if not created and new_body != body:
+                Page.objects.filter(pk=page.pk, title=title, body=clean_html(body), published=published).update(body=clean_html(new_body))
         # A korábbi tájékoztató alapján előkészített piszkozatok; nem állítjuk, hogy a jelenlegi kínálat.
+        old_programs = {}
         for name,kind,duration,description in [
             ('Általános gimnáziumi képzés','Gimnázium','4 év','Általános műveltséget és érettségire felkészítést nyújtó képzési forma. Az aktuális felvételi feltételeket közzététel előtt ellenőrizni kell.'),
             ('Informatikai rendszer- és alkalmazás-üzemeltető technikus','Technikum','5 év','Az informatikai eszközök, hálózatok és alkalmazások működtetésével foglalkozó technikusi irány. Az aktuális indulást, tagozatkódot és feltételeket az intézmény tölti ki.'),
             ('Gépi- és CNC-forgácsoló','Szakképző iskola','3 év','A megmunkálás és gépkezelés gyakorlati alapjait oktató szakma. Az aktuális indulást és felvételi feltételeket az intézmény ellenőrzi.')]:
-            Program.objects.get_or_create(name=name,defaults={'kind':kind,'duration':duration,'description':description,'published':False})
+            defaults = {'kind':kind, 'duration':duration, 'description':description, 'published':False, 'code':''}
+            old_programs[name] = defaults
+            if not content:
+                Program.objects.get_or_create(name=name, defaults=defaults)
         for number,album,label in [(1,'building','A Bánki Donát Intézményegység'),(2,'life','Bánkis pillanatok'),(3,'rooms','Iskolai környezet')]:
             source=settings.BASE_DIR/'assets/school'/f'{number}.jpg'
             if source.is_file() and not GalleryImage.objects.filter(name=label).exists():
                 GalleryImage.objects.create(name=label,album=album,image=ContentFile(source.read_bytes(),name='school.jpg'),published=True)
-        self.stdout.write(self.style.SUCCESS('Kezdő tartalmak készen. A meglévő tartalom változatlan.'))
+        if content:
+            load_bankis(content, old_programs)
+        self.stdout.write(self.style.SUCCESS('Kezdő tartalmak betöltve.'))

@@ -27,18 +27,16 @@ Külön nyilvános oldalak, kereshető tablóarchívum nagyítással és mozgat�
 
 A jelszavas belépés munkamenetet, CSRF-védelmet és próbálkozáskorlátot használ. A rejtett admincím mellett minden módosítást a szerver is ellenőriz. A feltöltéseket adatbázisrekord alapján szolgálja ki; nincs könyvtárlistázás vagy nyilvános projektmappa.
 
-A kezdőtartalom nem tartalmaz valódi tanulói adatokat. A jelölt bemutatóadatok külön paranccsal tölthetők be. A három alapfotó és a PDF.js helyben van, nem kell hozzájuk külső CDN.
+A normál indítás az iskola nyilvános híreiből, képzéseiből és oktatói névsorából tölti fel az oldalt. A Diákok menü tanévválasztójában a 2025/2026-os archívumhoz 25 eredeti osztálykép tartozik. A 2026/2027-es osztályok az adott tanév beszámolóiban azonosított osztályok. A fotókat a saját szerver szolgálja ki.
+
+Meglévő telepítésnél a frissített kód átvétele után az oldal saját virtuális környezetében és adatbázis-beállításaival futtasd a `python manage.py seed_content` parancsot. A normál indítószkriptek és a Docker-indítás ezt automatikusan elvégzik. A tartalmak forrásai a [SOURCES.md](SOURCES.md) fájlban találhatók.
 
 ## Még az iskola tölti ki
 
-A valódi tablók, osztályképek, órarendek, jubileumi könyv, teljes tanári névsor, aktuális képzési kínálat és jóváhagyott jogi tájékoztatók. A régi hírekhez WordPress XML-export és a régi feltöltések mappája szükséges; az importáló elkészült, a teljes archívum még nincs átmásolva.
+Az iskola az adminfelületen bővítheti a tanévek osztálylistáját, feltöltheti az órarendeket, tablókat, a jubileumi könyvet és a jóváhagyott jogi tájékoztatókat. További régi hírek importálásához a WordPress XML-exportja és a régi feltöltések mappája használható.
 
 A november 25-i **v2 ZIP-ről ez normál frissítés**: előbb készíts mentést, majd a kódot cseréld; a `data/`, `data-demo/`, `.env` és `.local-secret` maradjon meg. A `start` automatikusan futtatja az új migrációt. Demóhoz továbbra is a `start-demo` indítót használd, mert másik adatbázisba dolgozik.
 
 A jóval korábbi `Iskola-Web-Django-Alap.zip` csomaghoz képest ez önálló 2. változat, eltérő adatmodellel. A korábbi csomag SQLite-adatbázisát ne másold bele. Ha abba már vittetek fel saját tartalmat, őrizzétek meg a teljes korábbi mappát; annak átvételéhez külön adatkonverzió kell. Új telepítéshez a ZIP teljes tartalmát külön mappába bontsd ki.
 
 Az ellenőrzések pontos köre: [VALIDATION.md](VALIDATION.md). Tartalmi források: [SOURCES.md](SOURCES.md).
-
-## Szerver státusz az adminfelületen
-
-A rendszergazdák állapotlapot, alkalmazás-újraindítást és GitHub-frissítést érhetnek el. Az Ubuntu és Windows telepítési beállítások: [SZERVER-STATUSZ.md](SZERVER-STATUSZ.md).

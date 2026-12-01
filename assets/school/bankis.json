@@ -1,0 +1,189 @@
+{
+  "programs": [
+    {
+      "code": "0011",
+      "name": "Általános gimnáziumi képzés",
+      "kind": "Gimnázium",
+      "duration": "4 év",
+      "description": "Angol és német nyelvvel, felsőoktatási vagy technikumi továbbtanulási lehetőséggel."
+    },
+    {
+      "code": "0012",
+      "name": "Gimnáziumi sportosztály",
+      "kind": "Gimnázium",
+      "duration": "4 év",
+      "description": "A sportági edzéseket figyelembe vevő órarend mellett sportelméletet is tanulnak a diákok."
+    },
+    {
+      "code": "0013",
+      "name": "Angol nyelvi előkészítő évfolyamos gimnázium",
+      "kind": "Gimnázium",
+      "duration": "5 év",
+      "description": "Az előkészítő évben heti 18 angolóra szerepel. A második idegen nyelv német vagy francia."
+    },
+    {
+      "code": "0014",
+      "name": "Gépgyártás-technológiai technikus",
+      "kind": "Technikum",
+      "duration": "5 év",
+      "description": "Gépészet"
+    },
+    {
+      "code": "0015",
+      "name": "Mechatronikai technikus",
+      "kind": "Technikum",
+      "duration": "5 év",
+      "description": "Specializált gép- és járműgyártás"
+    },
+    {
+      "code": "0016",
+      "name": "Informatikai rendszer- és alkalmazás-üzemeltető technikus",
+      "kind": "Technikum",
+      "duration": "5 év",
+      "description": "Informatika és távközlés. A képzés idegen nyelve az angol."
+    },
+    {
+      "code": "0017",
+      "name": "Logisztikai technikus",
+      "kind": "Technikum",
+      "duration": "5 év",
+      "description": "Közlekedés és szállítmányozás"
+    },
+    {
+      "code": "0018",
+      "name": "Pénzügyi-számviteli ügyintéző",
+      "kind": "Technikum",
+      "duration": "5 év",
+      "description": "Gazdálkodás és menedzsment"
+    },
+    {
+      "code": "0020",
+      "name": "Gépi- és CNC-forgácsoló",
+      "kind": "Szakképző iskola",
+      "duration": "3 év",
+      "description": "Gépészet"
+    },
+    {
+      "code": "0020",
+      "name": "Hegesztő",
+      "kind": "Szakképző iskola",
+      "duration": "3 év",
+      "description": "Gépészet"
+    },
+    {
+      "code": "0021",
+      "name": "Villanyszerelő",
+      "kind": "Szakképző iskola",
+      "duration": "3 év",
+      "description": "Elektronika és elektrotechnika, épületvillamosság szakmairány."
+    },
+    {
+      "code": "0022",
+      "name": "Asztalos",
+      "kind": "Szakképző iskola",
+      "duration": "3 év",
+      "description": "Fa- és bútoripar"
+    },
+    {
+      "code": "0023",
+      "name": "Kőműves",
+      "kind": "Szakképző iskola",
+      "duration": "3 év",
+      "description": "Építőipar"
+    },
+    {
+      "code": "0023",
+      "name": "Festő",
+      "kind": "Szakképző iskola",
+      "duration": "3 év",
+      "description": "Építőipar"
+    },
+    {
+      "code": "",
+      "name": "Logisztikai technikus érettségizetteknek",
+      "kind": "Technikum",
+      "duration": "2 év",
+      "description": "Nappali technikumi képzés a 13–14. évfolyamon."
+    },
+    {
+      "code": "",
+      "name": "Pénzügyi-számviteli ügyintéző érettségizetteknek",
+      "kind": "Technikum",
+      "duration": "2 év",
+      "description": "Nappali technikumi képzés a 13–14. évfolyamon."
+    }
+  ],
+  "posts": [
+    {
+      "date": "2026-11-26",
+      "title": "Ady és Léda története a veszprémi színpadon",
+      "summary": "A 11.C logisztikát és pénzügyet tanuló diákjai a Veszprémi Petőfi Színházba látogattak.",
+      "body": "Az életrajzi táncelőadás Ady Endre és Léda kapcsolatát kísérte végig a nagyváradi találkozástól. Az előadás Dénes Zsófia visszaemlékezésére épült.",
+      "photo": "11c-szinhaz.jpg",
+      "caption": "A 11.C színházlátogatása Veszprémben",
+      "url": "https://bankis.hu/2026/11/26/szinhazban-voltunk/"
+    },
+    {
+      "date": "2026-11-25",
+      "title": "Oscar Wilde angolul az Urániában",
+      "summary": "November 19-én 44 bánkis diák utazott Budapestre két kísérőtanárral.",
+      "body": "A Four Winds Theatre Company Oscar Wilde Bunbury című vígjátékát játszotta angolul, zenés betétekkel. Az előadás után a csoportnak a Westendben és a városban is jutott ideje nézelődni.",
+      "photo": "budapest.jpg",
+      "caption": "A bánkisok budapesti színházlátogatása",
+      "url": "https://bankis.hu/2026/11/25/szinhazlatogatas-budapesten-the-importance-of-being-earnest/"
+    },
+    {
+      "date": "2026-11-25",
+      "title": "Tizenegy csapat a nyelvi verseny döntőjében",
+      "summary": "Huszonöt háromfős csapat nevezett a kilencedik Bánki idegen nyelvi versenyre.",
+      "body": "Két írásbeli forduló és egy környezetvédelemről készített videó után hat angolos és öt németes csapat jutott döntőbe. A nyolcadikosok országismereti kérdésekben, rejtvényfejtésben és mobilos kvízben is összemérték tudásukat.",
+      "photo": "nyelviverseny.jpg",
+      "caption": "A Bánki idegen nyelvi verseny döntője",
+      "url": "https://bankis.hu/2026/11/25/lezarult-a-banki-idegen-nyelvi-verseny-2/"
+    },
+    {
+      "date": "2026-11-20",
+      "title": "Pályaorientációs nap a Bánkiban",
+      "summary": "November 19-én az osztályok három foglalkozáson ismerkedhettek képzésekkel és munkahelyekkel.",
+      "body": "A továbbtanulásról egyetemi vendégek beszéltek. Más foglalkozásokon a diákmunkáról, az ösztöndíjakról és a duális képzésről kérdezhettek a résztvevők. Volt bánkis diákok a saját pályaválasztásukról meséltek.",
+      "photo": "palyaorientacio.jpg",
+      "caption": "Pályaorientációs foglalkozás az iskolában",
+      "url": "https://bankis.hu/2026/11/20/palyaorientacios-nap-iskolankban-talalkozasok-tapasztalatok-jovobeli-lehetosegek/"
+    },
+    {
+      "date": "2026-11-06",
+      "title": "Németország, Ausztria és Svájc egy nyelvórán",
+      "summary": "A tizedikes nyelvi előkészítős diákok utazásokról készítettek német nyelvi bemutatókat.",
+      "body": "Valódi és elképzelt útvonalakat mutattak be. Képekkel és történetekkel ismertették meg társaikkal a három országot.",
+      "photo": "nemetora.jpg",
+      "caption": "A tizedikesek németnyelvi projektje",
+      "url": "https://bankis.hu/2026/11/06/virtualis-utazas-nemet-nyelvteruleten-elmenyek-kultura-es-izek-egy-kicsit-maskepp/"
+    },
+    {
+      "date": "2026-10-02",
+      "title": "A 9.A nyerte az elsősavatót",
+      "summary": "A szeptember 24-i vetélkedőre a végzősök már hétfőtől nagyszüneti feladatokkal készítették fel a kilencedikeseket.",
+      "body": "Az aulában sorverseny, pingponglabdás ügyességi feladat és palacsintaevés is várta az osztályokat. A karaokéba a felsőbb évfolyamok és a tanárok is bekapcsolódtak. A 9.A mögött a 9.C és a nyelvi előkészítős osztály végzett a dobogón.",
+      "photo": "elsosavato.jpg",
+      "caption": "Az elsősavató az iskola aulájában",
+      "url": "https://bankis.hu/2026/10/02/elsosavato-jo-hangulatban/"
+    }
+  ],
+  "classes": {
+    "2026/2027": [
+      "9.A",
+      "9.C",
+      "9.D",
+      "9.E",
+      "9.G",
+      "9.Ny",
+      "11.C",
+      "12.D",
+      "13.B"
+    ]
+  },
+  "pages": {
+    "felveteli": "<p>A 2027 szeptemberében induló képzésekre a jelentkezési határidő 2027. február 22. A pályaválasztási nyílt napok időpontjai 2026. október 15., november 10. és december 10. A decemberi alkalom 16.00-tól 17.30-ig tart.</p><p>A sportosztályba jelentkezőknek fizikai képességfelmérésen és sportorvosi vizsgálaton is részt kell venniük.</p><p><a href=\"https://bankis.hu/indulo-kepzeseink/\">Az iskola részletes felvételi tájékoztatója</a></p>",
+    "epulet": "<p>Az iskola címe 8400 Ajka, Bródy Imre utca 2. A tizenkét tantermes épületet 1970 decemberében adták át. Az 1989/1990-es tanévben kezdődött bővítéskor az épülethez kollégiumot terveztek, az iskola pedig aulával és szaktantermekkel bővült. A Forfa épület 2002-ben öt további tantermet adott az iskolának. A sportcsarnokot 2021 szeptemberétől használják a tanulók.</p><p>Kollégiumi szállás ügyében a +36 20 585 4575-ös telefonszámon lehet érdeklődni.</p><p><a href=\"/galeria/\">Iskolai képgaléria</a></p>"
+  }
+}

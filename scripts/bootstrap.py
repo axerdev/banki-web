@@ -23,8 +23,11 @@ if not stamp.exists() or stamp.read_text()!=digest:
     stamp.write_text(digest)
 run('scripts/setup_assets.py')
 run('manage.py','migrate','--noinput')
-run('manage.py','seed_content')
-if '--demo' in sys.argv: run('manage.py','seed_demo')
+if '--demo' in sys.argv:
+    run('manage.py','seed_content','--demo-base')
+    run('manage.py','seed_demo')
+else:
+    run('manage.py','seed_content')
 sys.path.insert(0,str(ROOT))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings')
 import django
